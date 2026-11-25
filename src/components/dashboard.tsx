@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
+import { humorDaEntrada, type LigadosAEntrada } from "@/lib/diario";
 import { useRole } from "@/lib/role-context";
 import { Badge, Card } from "@/components/ui";
 import { CompletudePerfil } from "@/components/completude-perfil";
@@ -149,7 +150,7 @@ export function Dashboard() {
         .limit(4),
       supabase
         .from("entrada_diario")
-        .select("id, data, alimentacao, ocorrencias, sono, legenda, foto_url")
+        .select("id, data, alimentacao, ocorrencias, sono, legenda, foto_url, humor(humor, deleted_at)")
         .eq("idoso_id", idosoId)
         .is("deleted_at", null)
         .order("data", { ascending: false })
@@ -238,12 +239,12 @@ export function Dashboard() {
         data: String(s.data),
       });
     }
-    for (const d of (diar ?? []) as Record<string, string | null>[]) {
+    for (const d of (diar ?? []) as unknown as (Record<string, string | null> & LigadosAEntrada)[]) {
       todos.push({
         id: `d-${d.id}`,
         tipo: "diario",
         titulo: d.foto_url ? "Foto do dia" : "Entrada no diário",
-        detalhe: [d.legenda, d.alimentacao, d.sono ? `Sono: ${d.sono}` : null, d.ocorrencias].filter(Boolean).join(" · ") || null,
+        detalhe: [humorDaEntrada(d), d.legenda, d.alimentacao, d.sono ? `Sono: ${d.sono}` : null, d.ocorrencias].filter(Boolean).join(" · ") || null,
         data: String(d.data),
       });
     }

@@ -306,7 +306,7 @@ export function HojeCuidadora({ primeiroNome }: { primeiroNome: string }) {
     chave: "dia",
     feito: !!dados.diaContado,
     no: (
-      <Link href="/conversa" className={linha(!!dados.diaContado)}>
+      <Link href="/diario" className={linha(!!dados.diaContado)}>
         <Marca estado={dados.diaContado ? "feito" : "falta"} />
         <span className="min-w-0 flex-1">
           <span className={titulo(!!dados.diaContado)}>Contar como foi o dia</span>

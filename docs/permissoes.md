@@ -221,6 +221,26 @@ atrasada até ser respondida. "Não consegui" avisa o administrador.
 As regras do dia ficam em `src/lib/tarefas.ts`, com testes (`npm test`); as do banco são
 testadas na migração `20261125090000_tarefas.sql`.
 
+## Contar como foi o dia
+
+Na tela Hoje, o item abre o Diário. Quem cuida responde **uma pergunta por tela**, todas com
+"pular": alimentação, sono, como a pessoa estava (Feliz, Bem, Triste, Com raiva, Com ansiedade,
+Sem energia, Doente e Com dor; pode marcar mais de um) e se aconteceu mais alguma coisa. Para
+salvar é preciso responder pelo menos uma. A família continua escrevendo pelo formulário do
+Diário, e vê como a pessoa estava no Diário, na linha do tempo e no painel.
+
+Marcando **Doente** ou **Com dor**, aparece mais uma pergunta ("o que está sentindo ou onde
+dói?"), com o lembrete de ligar 192 se for grave. A resposta é guardada também como **sintoma**,
+para aparecer nas queixas dos últimos 60 dias da tela Vamos ao médico, e o **administrador é
+avisado** (quando não é ele quem registra). Remover a entrada do diário remove junto o humor, o
+sintoma e o aviso não lido. Tudo é salvo por uma função do banco, testada em
+`20261125250000_contar_como_foi_o_dia.sql`.
+
+A conversa com a IA continua no menu; só deixou de ser o destino desse item.
+
+**Limite:** o aviso aparece quando a família abre o aplicativo, sem notificação com o celular
+fechado. Ele não substitui uma ligação nem o 192.
+
 ## Foto do dia
 
 Quem cuida tem na tela Hoje o botão "Tirar foto de ‹nome›". Ele fica fora do checklist, porque

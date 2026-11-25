@@ -3,6 +3,7 @@
 import { rotuloHorario } from "@/lib/medicacao";
 import { useCallback, useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { humorDaEntrada, type LigadosAEntrada } from "@/lib/diario";
 import { useRole } from "@/lib/role-context";
 import { Card } from "@/components/ui";
 
@@ -70,7 +71,7 @@ export default function TimelinePage() {
     ] = await Promise.all([
         supabase
           .from("entrada_diario")
-          .select("id, data, alimentacao, ocorrencias, sono, legenda, foto_url")
+          .select("id, data, alimentacao, ocorrencias, sono, legenda, foto_url, humor(humor, deleted_at)")
           .eq("idoso_id", idosoId)
           .is("deleted_at", null)
           .order("data", { ascending: false })
@@ -106,7 +107,7 @@ export default function TimelinePage() {
     const lista: Item[] = [];
 
     for (const d of (diario ?? []) as Record<string, unknown>[]) {
-      const partes = [d.legenda, d.alimentacao, d.sono ? `Sono: ${d.sono}` : null, d.ocorrencias].filter(Boolean) as string[];
+      const partes = [humorDaEntrada(d as LigadosAEntrada), d.legenda, d.alimentacao, d.sono ? `Sono: ${d.sono}` : null, d.ocorrencias].filter(Boolean) as string[];
       lista.push({
         id: `diario-${d.id}`,
         tipo: "diario",

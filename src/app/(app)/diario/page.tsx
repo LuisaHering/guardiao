@@ -4,7 +4,14 @@ import { useCallback, useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useRole } from "@/lib/role-context";
 import { Button, Card, Field } from "@/components/ui";
-import { prepararFotoDoDia, subirFotoDoDia } from "@/lib/diario";
+import {
+  humorDaEntrada,
+  prepararFotoDoDia,
+  queixaDaEntrada,
+  subirFotoDoDia,
+  type LigadosAEntrada,
+} from "@/lib/diario";
+import { ContarODia } from "@/components/contar-o-dia";
 import { hojeBR, horaBR } from "@/lib/medicacao";
 
 type Entrada = {
@@ -16,7 +23,7 @@ type Entrada = {
   foto_url: string | null;
   legenda: string | null;
   autor_id: string | null;
-};
+} & LigadosAEntrada;
 
 function dataHora(iso: string) {
   const d = new Date(iso);
@@ -50,10 +57,9 @@ export default function DiarioPage() {
       setCarregando(false);
       return;
     }
-    setCarregando(true);
     const { data } = await supabase
       .from("entrada_diario")
-      .select("id, data, alimentacao, ocorrencias, sono, foto_url, legenda, autor_id")
+      .select("id, data, alimentacao, ocorrencias, sono, foto_url, legenda, autor_id, humor(humor, deleted_at), sintoma(descricao, deleted_at)")
       .eq("idoso_id", idosoId)
       .is("deleted_at", null)
       .order("data", { ascending: false })
@@ -148,16 +154,31 @@ export default function DiarioPage() {
 
   const fotosDeHoje = entradas.filter((e) => e.foto_url && hojeBR(new Date(e.data)) === hojeBR());
 
+  // Quem cuida responde uma pergunta por vez; a família escreve no formulário.
+  const cuidador = membership.role === "cuidador";
+
   return (
     <div className="mx-auto flex max-w-2xl flex-col gap-6">
       <div>
-        <h1 className="text-2xl font-semibold text-ink">Diário do cuidador</h1>
-        <p className="text-sm text-subtle">
-          Como foi o dia de {membership.idosoNome}: alimentação, ocorrências e uma
-          foto, se quiser. Cada registro guarda quem escreveu e quando.
-        </p>
+        <h1 className="text-2xl font-semibold text-ink">
+          {cuidador ? "Contar como foi o dia" : "Diário do cuidador"}
+        </h1>
+        {!cuidador && (
+          <p className="text-sm text-subtle">
+            Como foi o dia de {membership.idosoNome}: alimentação, ocorrências e uma
+            foto, se quiser. Cada registro guarda quem escreveu e quando.
+          </p>
+        )}
       </div>
 
+      {cuidador && idosoId ? (
+        <ContarODia
+          idosoId={idosoId}
+          nome={membership.idosoNome ?? "a pessoa"}
+          fotosDeHoje={fotosDeHoje.flatMap((e) => (fotos[e.id] ? [{ id: e.id, url: fotos[e.id] }] : []))}
+          onSalvo={carregar}
+        />
+      ) : (
       <Card className="flex flex-col gap-4">
         <h2 className="text-sm font-medium text-ink">Nova entrada</h2>
         <form onSubmit={salvar} className="flex flex-col gap-3">
@@ -221,6 +242,7 @@ export default function DiarioPage() {
           </Button>
         </form>
       </Card>
+      )}
 
       <div className="flex flex-col gap-3">
         <h2 className="text-sm font-medium text-ink">Registros recentes</h2>
@@ -240,6 +262,18 @@ export default function DiarioPage() {
                 Remover
               </Button>
             </div>
+            {humorDaEntrada(e) && (
+              <p className="text-sm text-ink">
+                <span className="text-subtle">Como estava: </span>
+                {humorDaEntrada(e)}
+              </p>
+            )}
+            {queixaDaEntrada(e) && (
+              <p className="text-sm font-medium text-warn">
+                <span className="text-subtle">Queixa: </span>
+                {queixaDaEntrada(e)}
+              </p>
+            )}
             {e.alimentacao && (
               <p className="text-sm text-ink">
                 <span className="text-subtle">Alimentação: </span>
