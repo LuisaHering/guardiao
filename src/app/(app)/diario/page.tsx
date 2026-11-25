@@ -172,12 +172,15 @@ export default function DiarioPage() {
       </div>
 
       {cuidador && idosoId ? (
+        carregando ? null : (
         <ContarODia
           idosoId={idosoId}
           nome={membership.idosoNome ?? "a pessoa"}
+          temFotoHoje={fotosDeHoje.length > 0}
           fotosDeHoje={fotosDeHoje.flatMap((e) => (fotos[e.id] ? [{ id: e.id, url: fotos[e.id] }] : []))}
           onSalvo={carregar}
         />
+        )
       ) : (
       <Card className="flex flex-col gap-4">
         <h2 className="text-sm font-medium text-ink">Nova entrada</h2>

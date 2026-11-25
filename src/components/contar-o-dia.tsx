@@ -1,7 +1,8 @@
 "use client";
 
 // "Contar como foi o dia" de quem cuida: uma pergunta por tela, todas podem ser puladas.
-// Quem está doente ou com dor ganha mais uma pergunta, e a família é avisada.
+// Quem está doente ou com dor ganha mais uma pergunta, e a família é avisada. A última é a
+// foto, só quando ainda não há foto no dia.
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -10,24 +11,25 @@ import { Button } from "@/components/ui";
 import { estaMal, HUMORES, prepararFotoDoDia, subirFotoDoDia, textoDoHumor } from "@/lib/diario";
 import { cn } from "@/lib/cn";
 
-type Passo = "alimentacao" | "sono" | "humor" | "queixa" | "mais" | "conferir" | "pronto";
+type Passo = "alimentacao" | "sono" | "humor" | "queixa" | "mais" | "foto" | "conferir" | "pronto";
 
-const ordem = (humores: string[]): Passo[] => [
+const ordem = (humores: string[], pedirFoto: boolean): Passo[] => [
   "alimentacao",
   "sono",
   "humor",
   ...(estaMal(humores) ? (["queixa"] as const) : []),
   "mais",
+  ...(pedirFoto ? (["foto"] as const) : []),
   "conferir",
 ];
 
 /** O número que aparece na tela: a pergunta sobre a queixa faz parte da terceira. */
-const NUMERO: Partial<Record<Passo, number>> = { alimentacao: 1, sono: 2, humor: 3, queixa: 3, mais: 4 };
+const NUMERO: Partial<Record<Passo, number>> = { alimentacao: 1, sono: 2, humor: 3, queixa: 3, mais: 4, foto: 5 };
 
 const cartao = "flex scroll-mt-16 flex-col gap-3 rounded-2xl border-2 border-line bg-card p-4";
 const pular = "min-h-11 self-center px-3 text-base text-subtle underline underline-offset-4 hover:text-ink";
 const voltarEstilo =
-  "inline-flex h-11 w-fit items-center gap-2 rounded-lg border border-line bg-card px-4 text-base font-medium text-ink hover:bg-panel";
+  "-ml-2 inline-flex h-11 w-fit items-center gap-2 rounded-lg px-2 text-base font-medium text-ink hover:bg-panel";
 
 function Urgencia() {
   return (
@@ -44,16 +46,20 @@ function Urgencia() {
 type Props = {
   idosoId: string;
   nome: string;
-  /** o que já foi guardado hoje pelo botão de foto */
+  /** já há foto no dia (mesmo que a imagem ainda não tenha carregado) */
+  temFotoHoje: boolean;
+  /** o que já foi guardado hoje */
   fotosDeHoje: { id: string; url: string }[];
   onSalvo: () => void;
 };
 
-export function ContarODia({ idosoId, nome, fotosDeHoje, onSalvo }: Props) {
+export function ContarODia({ idosoId, nome, temFotoHoje, fotosDeHoje, onSalvo }: Props) {
   const [passo, setPasso] = useState<Passo>("alimentacao");
   const [textos, setTextos] = useState({ alimentacao: "", sono: "", queixa: "", mais: "" });
   const [humores, setHumores] = useState<string[]>([]);
-  const [foto, setFoto] = useState<File | null>(null);
+  const [foto, setFoto] = useState<{ conteudo: Blob; previa: string } | null>(null);
+  const [abrindo, setAbrindo] = useState(false);
+  const [lembretes, setLembretes] = useState<string[]>([]);
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const topo = useRef<HTMLDivElement>(null);
@@ -64,20 +70,62 @@ export function ContarODia({ idosoId, nome, fotosDeHoje, onSalvo }: Props) {
     if (mudou) topo.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   }, [passo, mudou]);
 
+  // A prévia é um endereço temporário na memória do celular.
+  useEffect(() => {
+    if (!foto) return;
+    return () => URL.revokeObjectURL(foto.previa);
+  }, [foto]);
+
+  // O que a pessoa cuidada não gosta que envolva foto aparece antes de fotografar.
+  useEffect(() => {
+    let cancelado = false;
+    (async () => {
+      const { data } = await createClient()
+        .from("preferencia")
+        .select("chave, valor")
+        .eq("idoso_id", idosoId)
+        .eq("categoria", "incomoda")
+        .is("deleted_at", null)
+        .or("chave.ilike.*foto*,valor.ilike.*foto*");
+      if (!cancelado) setLembretes((data ?? []).map((p) => [p.chave, p.valor].filter(Boolean).join(": ")));
+    })();
+    return () => {
+      cancelado = true;
+    };
+  }, [idosoId]);
+
+  async function escolheuFoto(e: React.ChangeEvent<HTMLInputElement>) {
+    const arquivo = e.target.files?.[0];
+    e.target.value = ""; // permite escolher de novo
+    if (!arquivo) return;
+    setErro(null);
+    setAbrindo(true);
+    const pronta = await prepararFotoDoDia(arquivo);
+    setAbrindo(false);
+    if (!pronta) {
+      setErro("Não consegui abrir essa foto. Tire outra.");
+      return;
+    }
+    setFoto({ conteudo: pronta, previa: URL.createObjectURL(pronta) });
+  }
+
+  const pedirFoto = !temFotoHoje;
+  const total = pedirFoto ? 5 : 4;
+
   function ir(p: Passo) {
     setMudou(true);
     setErro(null);
     setPasso(p);
   }
-  const seguir = (lista = humores) => ir(ordem(lista)[ordem(lista).indexOf(passo) + 1]);
-  const anterior = ordem(humores)[ordem(humores).indexOf(passo) - 1];
+  const seguir = (lista = humores) => ir(ordem(lista, pedirFoto)[ordem(lista, pedirFoto).indexOf(passo) + 1]);
+  const anterior = ordem(humores, pedirFoto)[ordem(humores, pedirFoto).indexOf(passo) - 1];
 
   const mal = estaMal(humores);
   const respondeu = !!(textos.alimentacao.trim() || textos.sono.trim() || textos.mais.trim() || humores.length);
 
   async function salvar() {
     if (!respondeu) {
-      setErro("Responda pelo menos uma pergunta antes de salvar.");
+      setErro(foto ? "Além da foto, responda pelo menos uma pergunta." : "Responda pelo menos uma pergunta antes de salvar.");
       return;
     }
     setSalvando(true);
@@ -85,10 +133,9 @@ export function ContarODia({ idosoId, nome, fotosDeHoje, onSalvo }: Props) {
     const supabase = createClient();
     let caminho: string | null = null;
     if (foto) {
-      const pronta = await prepararFotoDoDia(foto);
-      caminho = pronta ? await subirFotoDoDia(supabase, idosoId, pronta) : null;
+      caminho = await subirFotoDoDia(supabase, idosoId, foto.conteudo);
       if (!caminho) {
-        setErro(pronta ? "Não consegui subir a foto. Tente de novo." : "Não consegui abrir essa foto. Escolha outra.");
+        setErro("Não consegui subir a foto. Tente de novo.");
         setSalvando(false);
         return;
       }
@@ -174,18 +221,19 @@ export function ContarODia({ idosoId, nome, fotosDeHoje, onSalvo }: Props) {
 
   return (
     <div className="flex flex-col gap-3">
-      {anterior ? (
-        <button type="button" disabled={salvando} onClick={() => ir(anterior)} className={voltarEstilo}>
-          <span aria-hidden>←</span> Voltar
-        </button>
-      ) : (
-        <Link href="/painel" className={voltarEstilo}>
-          <span aria-hidden>←</span> Voltar
-        </Link>
-      )}
-
       <div ref={topo} className={cartao}>
-        {NUMERO[passo] && <p className="text-base text-subtle">Pergunta {NUMERO[passo]} de 4</p>}
+        <div className="flex items-center justify-between gap-2">
+          {anterior ? (
+            <button type="button" disabled={salvando} onClick={() => ir(anterior)} className={voltarEstilo}>
+              <span aria-hidden>←</span> Voltar
+            </button>
+          ) : (
+            <Link href="/painel" className={voltarEstilo}>
+              <span aria-hidden>←</span> Voltar
+            </Link>
+          )}
+          {NUMERO[passo] && <p className="text-base text-subtle">Pergunta {NUMERO[passo]} de {total}</p>}
+        </div>
 
         {passo === "alimentacao" && (
           <>
@@ -248,6 +296,44 @@ export function ContarODia({ idosoId, nome, fotosDeHoje, onSalvo }: Props) {
           </>
         )}
 
+        {passo === "foto" && (
+          <>
+            <p className="text-2xl font-bold leading-tight text-ink">Tire uma foto de {nome}</p>
+            {lembretes.length > 0 && (
+              <p className="rounded-xl bg-warn/10 px-4 py-3 text-base text-ink">
+                <span className="font-semibold text-warn">Lembre: </span>
+                {lembretes.join(" · ")}
+              </p>
+            )}
+            {foto && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={foto.previa} alt="Foto que você tirou" className="max-h-64 w-full rounded-xl object-contain" />
+            )}
+            {erro && <p className="text-base text-danger" role="alert">{erro}</p>}
+            {foto && <Button variant="primary" onClick={() => seguir()} className="h-16 text-xl">Continuar</Button>}
+            <label
+              className={cn(
+                "flex cursor-pointer items-center justify-center rounded-lg px-3 text-center font-semibold",
+                foto ? "min-h-14 border-2 border-line bg-card text-lg text-ink" : "min-h-16 bg-primary text-xl text-white",
+                abrindo && "pointer-events-none opacity-60",
+              )}
+            >
+              {abrindo ? "Abrindo a foto..." : foto ? "Tirar outra" : "Tirar foto"}
+              <input type="file" accept="image/*" capture="environment" className="sr-only" onChange={escolheuFoto} />
+            </label>
+            <button
+              type="button"
+              onClick={() => {
+                setFoto(null);
+                seguir();
+              }}
+              className={pular}
+            >
+              Pular
+            </button>
+          </>
+        )}
+
         {passo === "conferir" && (
           <>
             <p className="text-2xl font-bold text-ink">Confira e salve</p>
@@ -256,10 +342,16 @@ export function ContarODia({ idosoId, nome, fotosDeHoje, onSalvo }: Props) {
             {linha("Como estava", textoDoHumor(humores.join(", ")))}
             {mal && linha("O que está sentindo", textos.queixa)}
             {linha("Mais alguma coisa", textos.mais)}
-            {fotosDeHoje.length > 0 && (
+            {foto ? (
+              <div className="flex flex-col gap-2 rounded-xl bg-panel px-3 py-2">
+                <p className="text-sm text-subtle">Foto</p>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={foto.previa} alt="Foto que você tirou" className="h-28 w-28 rounded-lg border border-line object-cover" />
+              </div>
+            ) : temFotoHoje ? (
               <div className="flex flex-col gap-2 rounded-xl bg-success/10 p-3">
                 <p className="text-base font-medium text-success">
-                  ✓ {fotosDeHoje.length === 1 ? "A foto de hoje já foi guardada" : `${fotosDeHoje.length} fotos de hoje já foram guardadas`}
+                  ✓ {fotosDeHoje.length > 1 ? `${fotosDeHoje.length} fotos de hoje já foram guardadas` : "A foto de hoje já foi guardada"}
                 </p>
                 <div className="flex flex-wrap gap-2">
                   {fotosDeHoje.map((f) => (
@@ -268,11 +360,9 @@ export function ContarODia({ idosoId, nome, fotosDeHoje, onSalvo }: Props) {
                   ))}
                 </div>
               </div>
+            ) : (
+              linha("Foto", "")
             )}
-            <label className="flex min-h-14 cursor-pointer items-center justify-center rounded-lg border-2 border-line bg-card px-3 text-center text-lg font-semibold text-ink">
-              {foto ? "✓ Foto escolhida (tocar para trocar)" : fotosDeHoje.length ? "Colocar outra foto (se quiser)" : "Colocar uma foto (se quiser)"}
-              <input type="file" accept="image/*" className="sr-only" onChange={(e) => setFoto(e.target.files?.[0] ?? null)} />
-            </label>
             {erro && <p className="text-base text-danger" role="alert">{erro}</p>}
             <Button variant="primary" disabled={salvando} onClick={salvar} className="h-16 text-xl">
               {salvando ? "Salvando..." : "Salvar"}

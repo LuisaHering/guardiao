@@ -225,8 +225,10 @@ testadas na migração `20261125090000_tarefas.sql`.
 
 Na tela Hoje, o item abre o Diário. Quem cuida responde **uma pergunta por tela**, todas com
 "pular": alimentação, sono, como a pessoa estava (Feliz, Bem, Triste, Com raiva, Com ansiedade,
-Sem energia, Doente e Com dor; pode marcar mais de um) e se aconteceu mais alguma coisa. Para
-salvar é preciso responder pelo menos uma. A família continua escrevendo pelo formulário do
+Sem energia, Doente e Com dor; pode marcar mais de um) e se aconteceu mais alguma coisa. Se ainda
+não houver foto no dia, há uma quinta pergunta, que pede a foto (com o lembrete do que a pessoa
+cuidada não gosta que envolva foto). Para salvar é preciso responder pelo menos uma das outras:
+só a foto não conta como relato do dia. A família continua escrevendo pelo formulário do
 Diário, e vê como a pessoa estava no Diário, na linha do tempo e no painel.
 
 Marcando **Doente** ou **Com dor**, aparece mais uma pergunta ("o que está sentindo ou onde
