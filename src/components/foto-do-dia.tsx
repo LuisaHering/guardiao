@@ -1,19 +1,31 @@
 "use client";
 
-// "Tirar foto de <nome>", na tela Hoje de quem cuida. Fica fora do checklist: não é obrigação.
-// O botão abre a câmera; depois a pessoa vê a foto, escreve uma legenda se quiser e guarda.
+// Guardar uma foto do dia: "Tirar foto de <nome>" na tela Hoje (fica fora do checklist, não é
+// obrigação) e "Adicionar foto" no Diário. A pessoa vê a foto, escreve uma legenda se quiser e
+// guarda. Quem cuida vai direto para a câmera; a família também pode usar uma foto já tirada.
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
+import { useRole } from "@/lib/role-context";
 import { Button, Input } from "@/components/ui";
 import { LIMITE_LEGENDA, prepararFotoDoDia, subirFotoDoDia } from "@/lib/diario";
 import { hojeBR } from "@/lib/medicacao";
 
 type Rascunho = { foto: Blob; previa: string };
 
-export function FotoDoDia({ idosoId, nome, recarga }: { idosoId: string; nome: string; recarga: number }) {
+type Props = {
+  idosoId: string;
+  nome: string;
+  recarga: number;
+  /** no Diário as fotos já aparecem na própria tela: o botão muda de nome e não há atalho */
+  noDiario?: boolean;
+  aoGuardar?: () => void;
+};
+
+export function FotoDoDia({ idosoId, nome, recarga, noDiario, aoGuardar }: Props) {
   const supabase = createClient();
+  const quemCuida = useRole()?.role === "cuidador";
   const camera = useRef<HTMLInputElement>(null);
   const cartao = useRef<HTMLDivElement>(null);
   const [rascunho, setRascunho] = useState<Rascunho | null>(null);
@@ -106,6 +118,7 @@ export function FotoDoDia({ idosoId, nome, recarga }: { idosoId: string; nome: s
     setLegenda("");
     setGuardou(true);
     setVersao((v) => v + 1);
+    aoGuardar?.();
   }
 
   const aviso = lembretes.length > 0 && (
@@ -117,7 +130,7 @@ export function FotoDoDia({ idosoId, nome, recarga }: { idosoId: string; nome: s
 
   return (
     <section className="flex flex-col gap-3" aria-label={`Foto de ${nome}`}>
-      <input ref={camera} type="file" accept="image/*" capture="environment" onChange={escolheu} className="hidden" />
+      <input ref={camera} type="file" accept="image/*" capture={quemCuida ? "environment" : undefined} onChange={escolheu} className="hidden" />
 
       {!rascunho && (
         <>
@@ -132,7 +145,7 @@ export function FotoDoDia({ idosoId, nome, recarga }: { idosoId: string; nome: s
               <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3Z" />
               <path d="M12 16a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z" />
             </svg>
-            {ocupado ? "Abrindo a foto..." : `Tirar foto de ${nome}`}
+            {ocupado ? "Abrindo a foto..." : noDiario ? "Adicionar foto" : `Tirar foto de ${nome}`}
           </button>
         </>
       )}
@@ -150,7 +163,7 @@ export function FotoDoDia({ idosoId, nome, recarga }: { idosoId: string; nome: s
           </Button>
           <div className="grid grid-cols-2 gap-2">
             <Button disabled={ocupado} onClick={() => camera.current?.click()} className="h-12 text-base">
-              Tirar outra
+              {quemCuida ? "Tirar outra" : "Trocar a foto"}
             </Button>
             <Button
               variant="ghost"
@@ -170,10 +183,10 @@ export function FotoDoDia({ idosoId, nome, recarga }: { idosoId: string; nome: s
 
       {erro && <p className="text-base text-danger" role="alert">{erro}</p>}
 
-      {!rascunho && (guardou || hojeTem > 0) && (
+      {!rascunho && (guardou || (!noDiario && hojeTem > 0)) && (
         <p className="text-base text-subtle" aria-live="polite">
           {guardou && <span className="font-medium text-success">✓ Foto guardada. A família de {nome} já pode ver. </span>}
-          {hojeTem > 0 && (
+          {!noDiario && hojeTem > 0 && (
             <Link href="/diario" className="text-primary underline">
               {hojeTem === 1 ? "Ver a foto de hoje" : `Ver as ${hojeTem} fotos de hoje`}
             </Link>

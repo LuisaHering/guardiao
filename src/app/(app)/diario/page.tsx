@@ -6,6 +6,7 @@ import { useRole } from "@/lib/role-context";
 import { Button, Card } from "@/components/ui";
 import { humorDaEntrada, queixaDaEntrada, type LigadosAEntrada } from "@/lib/diario";
 import { ContarODia } from "@/components/contar-o-dia";
+import { FotoDoDia } from "@/components/foto-do-dia";
 import { Recolhido } from "@/components/recolhido";
 import { hojeBR } from "@/lib/medicacao";
 
@@ -184,6 +185,11 @@ export default function DiarioPage() {
           fotosDeHoje={fotosDeHoje.flatMap((e) => (fotos[e.id] ? [{ id: e.id, url: fotos[e.id] }] : []))}
           onSalvo={carregar}
         />
+      )}
+
+      {/* Com foto no dia, a pergunta da foto não aparece: aqui dá para guardar outra. */}
+      {idosoId && !carregando && fotosDeHoje.length > 0 && (
+        <FotoDoDia idosoId={idosoId} nome={membership.idosoNome ?? "a pessoa"} recarga={entradas.length} noDiario aoGuardar={carregar} />
       )}
 
       {cuidador ? <Recolhido rotulo="Ver o que já foi registrado">{registros}</Recolhido> : registros}
