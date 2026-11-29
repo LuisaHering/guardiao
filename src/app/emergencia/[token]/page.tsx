@@ -114,7 +114,7 @@ export default function EmergenciaPublicaPage() {
                     ? `${idade(perfil.data_nascimento)} anos`
                     : null,
                   perfil.tipo_sanguineo
-                    ? `Tipo sanguineo ${perfil.tipo_sanguineo}`
+                    ? `Tipo sanguíneo ${perfil.tipo_sanguineo}`
                     : null,
                 ]
                   .filter(Boolean)

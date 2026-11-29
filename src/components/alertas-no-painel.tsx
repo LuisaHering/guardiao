@@ -7,11 +7,12 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { Badge, Card } from "@/components/ui";
 import { EVENTO_ALERTAS } from "@/components/sino-alertas";
+import { IrAoPedido, semConviteParaAbrir } from "@/components/ir-ao-pedido";
 import { EVENTO_REMEDIOS } from "@/lib/revisoes";
 
 const MOSTRAR = 3;
 
-type Alerta = { id: string; texto: string | null; titulo: string; severidade: string | null; geradoEm: string };
+type Alerta = { id: string; texto: string | null; titulo: string; severidade: string | null; geradoEm: string; pedido: boolean };
 
 const quando = (iso: string) =>
   new Date(iso).toLocaleString("pt-BR", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
@@ -36,7 +37,7 @@ export function AlertasNoPainel({ idosoId }: { idosoId: string }) {
       const { data: auth } = await supabase.auth.getUser();
       const { data } = await supabase
         .from("alerta_destinatario")
-        .select("id, texto, alerta:alerta_id(idoso_id, titulo, severidade, gerado_em)")
+        .select("id, texto, alerta:alerta_id(idoso_id, titulo, severidade, gerado_em, referencia_tipo)")
         .eq("usuario_id", auth.user?.id ?? "")
         .is("lido_em", null)
         .limit(100);
@@ -44,7 +45,7 @@ export function AlertasNoPainel({ idosoId }: { idosoId: string }) {
       type Linha = {
         id: string;
         texto: string | null;
-        alerta: { idoso_id: string; titulo: string | null; severidade: string | null; gerado_em: string } | null;
+        alerta: { idoso_id: string; titulo: string | null; severidade: string | null; gerado_em: string; referencia_tipo: string | null } | null;
       };
       setAlertas(
         ((data ?? []) as unknown as Linha[])
@@ -55,6 +56,7 @@ export function AlertasNoPainel({ idosoId }: { idosoId: string }) {
             titulo: a.alerta!.titulo ?? "Alerta",
             severidade: a.alerta!.severidade,
             geradoEm: a.alerta!.gerado_em,
+            pedido: a.alerta!.referencia_tipo === "pedido_familia",
           }))
           // urgentes primeiro, depois os mais novos
           .sort(
@@ -87,7 +89,8 @@ export function AlertasNoPainel({ idosoId }: { idosoId: string }) {
             {a.severidade === "atencao" && <Badge tone="warn">atenção</Badge>}
             {a.severidade === "urgente" && <Badge tone="danger">urgente</Badge>}
           </div>
-          {a.texto && <p className="text-xs text-subtle">{a.texto}</p>}
+          {a.texto && <p className="text-xs text-subtle">{a.pedido ? semConviteParaAbrir(a.texto) : a.texto}</p>}
+          {a.pedido && <IrAoPedido />}
           <p className="text-[11px] text-subtle">{quando(a.geradoEm)}</p>
         </div>
       ))}

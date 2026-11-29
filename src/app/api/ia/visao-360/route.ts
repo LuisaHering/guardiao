@@ -159,7 +159,7 @@ export async function POST(req: NextRequest) {
       `Nome: ${ficha?.nome ?? idoso.nome}${ficha?.como_chamar ? ` (prefere ser chamado de ${ficha.como_chamar})` : ""}`,
     );
     if (ficha?.data_nascimento) linhas.push(`Nascimento: ${dataBr(ficha.data_nascimento)}`);
-    if (ficha?.tipo_sanguineo) linhas.push(`Tipo sanguineo: ${ficha.tipo_sanguineo}`);
+    if (ficha?.tipo_sanguineo) linhas.push(`Tipo sanguíneo: ${ficha.tipo_sanguineo}`);
     if (ficha?.observacoes) linhas.push(`Observacoes do perfil: ${ficha.observacoes}`);
     linhas.push(`Condicoes ativas: ${(condicoes ?? []).map((c) => c.nome).join("; ") || "nenhuma registrada"}`);
     linhas.push(

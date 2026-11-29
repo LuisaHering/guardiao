@@ -206,8 +206,8 @@ export default function TimelinePage() {
       <div>
         <h1 className="text-2xl font-semibold text-ink">Timeline</h1>
         <p className="text-sm text-subtle">
-          Tudo que aconteceu com {membership.idosoNome} em um só lugar: diário,
-          sintomas e medicação, em ordem.
+          Tudo que aconteceu com {membership.idosoNome} em um só lugar: diário, sintomas,
+          medicação, consultas e exames, do mais novo para o mais antigo.
         </p>
       </div>
 

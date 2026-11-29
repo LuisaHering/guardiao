@@ -101,7 +101,7 @@ export default function EmergenciaAdminPage() {
       <div>
         <h1 className="text-2xl font-semibold text-ink">Emergência</h1>
         <p className="text-sm text-subtle">
-          Um QR code que mostra os dados criticos de {membership.idosoNome} sem
+          Um QR code que mostra os dados críticos de {membership.idosoNome} sem
           precisar de login: alergias, condições, medicações e contatos. Imprima e
           deixe na carteira ou numa pulseira.
         </p>

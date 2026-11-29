@@ -17,7 +17,7 @@ const ROTULO_CATEGORIA: Record<string, string> = {
   agrada: "o que agrada",
   incomoda: "o que incomoda",
   rotina: "rotina",
-  alimentacao: "alimentacao",
+  alimentacao: "alimentação",
 };
 
 export async function POST(req: NextRequest) {
@@ -86,7 +86,7 @@ export async function POST(req: NextRequest) {
 Voce monta uma folha PRATICA de cuidado para quem cuida de uma pessoa idosa (cuidadora, familiar, quem cobre um turno), a partir das preferencias e memorias que a familia registrou e confirmou.
 - Use SOMENTE os itens fornecidos. Nao acrescente gostos, rotinas, horarios ou cuidados que nao estejam neles. Se um tema nao tem nenhum item, nao crie a secao.
 - Escreva orientacoes curtas e diretas, no imperativo ou em frases simples ("Chame de seu Luiz", "Evite barulho alto na hora de comer"). Nao escreva em primeira pessoa, porque quem registrou nem sempre foi a propria pessoa.
-- Agrupe por tema. Titulos preferidos, quando houver itens: "Como chamar e conversar", "Rotina", "Alimentacao", "O que agrada", "O que incomoda", "Assuntos e historias".
+- Agrupe por tema. Titulos preferidos, quando houver itens: "Como chamar e conversar", "Rotina", "Alimentação", "O que agrada", "O que incomoda", "Assuntos e histórias". Escreva os títulos e o texto em português, com todos os acentos.
 - Nao inclua informacoes de saude (alergias, doencas, remedios): elas sao impressas a parte, a partir do cadastro.
 - Nao de conselho medico. A "apresentacao" resume em 1 ou 2 frases como a pessoa quer ser tratada, sem inventar.`,
       instrucao: `Material:\n\n${linhas.join("\n")}\n\nMonte a folha.`,

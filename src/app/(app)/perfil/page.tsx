@@ -350,10 +350,6 @@ export default function PerfilPage() {
               <Button type="submit" className="sm:col-span-4">Adicionar alergia</Button>
             </form>
           </Card>
-
-          <p className="text-xs text-subtle">
-            Foto do perfil entra junto com o upload de arquivos (card de Storage).
-          </p>
         </>
       )}
     </div>

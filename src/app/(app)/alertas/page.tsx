@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/client";
 import { useRole } from "@/lib/role-context";
 import { Badge, Button, Card } from "@/components/ui";
 import { EVENTO_ALERTAS } from "@/components/sino-alertas";
+import { IrAoPedido, semConviteParaAbrir } from "@/components/ir-ao-pedido";
 
 type Linha = {
   id: string;
@@ -17,6 +18,7 @@ type Linha = {
     severidade: "info" | "atencao" | "urgente" | null;
     natureza: "operacional" | "clinico" | null;
     gerado_em: string;
+    referencia_tipo: string | null;
   } | null;
 };
 
@@ -63,7 +65,7 @@ export default function AlertasPage() {
     const { data } = await supabase
       .from("alerta_destinatario")
       .select(
-        "id, texto, lido_em, alerta:alerta_id(id, titulo, tipo, severidade, natureza, gerado_em)",
+        "id, texto, lido_em, alerta:alerta_id(id, titulo, tipo, severidade, natureza, gerado_em, referencia_tipo)",
       )
       .eq("usuario_id", user.id)
       .limit(200);
@@ -182,7 +184,10 @@ export default function AlertasPage() {
               </div>
               <Badge tone={sev.tom}>{sev.rotulo}</Badge>
             </div>
-            <p className="text-sm text-ink">{l.texto}</p>
+            <p className="text-sm text-ink">
+              {a.referencia_tipo === "pedido_familia" ? semConviteParaAbrir(l.texto ?? "") : l.texto}
+            </p>
+            {a.referencia_tipo === "pedido_familia" && <IrAoPedido />}
             <div className="flex items-center justify-between gap-3">
               <p className="text-xs text-subtle">
                 {quando(a.gerado_em)} ·{" "}

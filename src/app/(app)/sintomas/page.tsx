@@ -159,7 +159,7 @@ export default function SintomasPage() {
             <textarea
               value={descricao}
               onChange={(e) => setDescricao(e.target.value)}
-              placeholder="Ex: dor de cabeca forte na nuca, tontura ao levantar..."
+              placeholder="Ex: dor de cabeça forte na nuca, tontura ao levantar..."
               rows={2}
               className="w-full rounded-lg border border-line bg-card px-3 py-2 text-sm text-ink placeholder:text-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
             />
