@@ -309,7 +309,8 @@ export function PainelFamilia() {
         <div className="order-2 empty:hidden">
           <PrecisaDeVoce idosoId={idosoId} admin={admin} />
         </div>
-        <div className="order-2">
+        {/* No celular os alertas ficam só no sino e na tela Alertas. */}
+        <div className="order-2 hidden md:block">
           <AlertasNoPainel idosoId={idosoId} />
         </div>
         <div className="order-5">
