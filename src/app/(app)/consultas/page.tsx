@@ -8,6 +8,7 @@ import type { ResumoConsulta } from "@/lib/ai/schemas";
 import { AVISO_PLANO_GRATIS, NOME_PROVEDOR } from "@/lib/ai/nome-provedor";
 import { IACarregando } from "@/components/ia-carregando";
 import { ConsultaCuidadora } from "@/components/consulta-cuidadora";
+import { ConsultasParaMarcar } from "@/components/consultas-marcar";
 
 type Consulta = {
   id: string;
@@ -424,6 +425,8 @@ function ConsultasFamilia() {
           depois.
         </p>
       </div>
+
+      {idosoId && <ConsultasParaMarcar idosoId={idosoId} />}
 
       <Card className="flex flex-col gap-4">
         <h2 className="text-sm font-medium text-ink">Nova consulta</h2>

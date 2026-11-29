@@ -8,6 +8,7 @@ import { useRole } from "@/lib/role-context";
 import { Button, Input } from "@/components/ui";
 import { useGravacao } from "@/components/gravacao";
 import { DocumentosParaLevar, EnviarFoto } from "@/components/papeis";
+import { ConsultasParaMarcar } from "@/components/consultas-marcar";
 import {
   COLUNAS_CONSULTA_DIA,
   consultaDeHoje,
@@ -25,7 +26,7 @@ type Anterior = ConsultaDoDia & { resumo_json: ResumoConsulta | null };
 
 const TITULOS: Record<Exclude<Tela, "inicio">, string> = {
   contar: "O que o médico disse?",
-  volta: "O médico marcou a volta?",
+  volta: "O médico pediu para voltar?",
   quem: "Com quem foi a consulta?",
   mostrar: "Mostre ao médico",
   documentos: "Documentos",
@@ -219,6 +220,8 @@ export function ConsultaCuidadora() {
       )}
       {outra && <p className="text-base text-subtle">Certo. O que você gravar ou contar agora vira outra consulta.</p>}
 
+      <ConsultasParaMarcar idosoId={idosoId} />
+
       <h2 className="pt-1 text-lg font-semibold text-ink">Na hora você pode precisar</h2>
       <div className="grid grid-cols-2 gap-2">
         {(
@@ -324,6 +327,21 @@ function Volta({ idosoId, onPronto }: { idosoId: string; onPronto: () => void })
   const [erro, setErro] = useState<string | null>(null);
   const hoje = hojeBR();
 
+  /** O médico pediu para voltar, mas o dia ainda não foi marcado. */
+  async function faltaMarcar() {
+    setOcupado(true);
+    setErro(null);
+    const supabase = createClient();
+    const c = await consultaDeHoje(supabase, idosoId).catch(() => null);
+    const falha = c ? (await supabase.rpc("volta_falta_marcar", { p_consulta: c.id, p_falta: true })).error : true;
+    if (falha) {
+      setErro("Não consegui anotar. Confira a internet e tente de novo.");
+      setOcupado(false);
+    } else {
+      onPronto();
+    }
+  }
+
   async function marcar(data: string | null) {
     setOcupado(true);
     setErro(null);
@@ -337,6 +355,8 @@ function Volta({ idosoId, onPronto }: { idosoId: string; onPronto: () => void })
       } else if (!c && data) {
         throw new Error("sem consulta");
       }
+      // Respondeu outra coisa: o "falta marcar" anotado antes deixa de valer.
+      if (c) await supabase.rpc("volta_falta_marcar", { p_consulta: c.id, p_falta: false });
       onPronto();
     } catch {
       setErro("Não consegui marcar. Confira a internet e tente de novo.");
@@ -347,7 +367,10 @@ function Volta({ idosoId, onPronto }: { idosoId: string; onPronto: () => void })
   return (
     <div className="flex flex-col gap-2">
       {erro && <p className="text-base text-danger" role="alert">{erro}</p>}
-      <button type="button" className={grande} disabled={ocupado} onClick={() => marcar(null)}>Não marcou</button>
+      <button type="button" className={grande} disabled={ocupado} onClick={() => marcar(null)}>Não pediu para voltar</button>
+      <button type="button" className={cn(grande, "border-warn")} disabled={ocupado} onClick={faltaMarcar}>
+        Pediu para voltar, falta marcar
+      </button>
       {(
         [
           ["Em 1 mês", 30],

@@ -56,6 +56,7 @@ export function SinoAlertas() {
     Promise.all([
       cliente.rpc("gerar_alertas_silencio", { p_idoso: idosoId }),
       cliente.rpc("gerar_alertas_exames", { p_idoso: idosoId }),
+      cliente.rpc("gerar_alertas_consultas", { p_idoso: idosoId }),
     ]).then(() => window.dispatchEvent(new Event(EVENTO_ALERTAS)));
   }, [idosoId]);
 

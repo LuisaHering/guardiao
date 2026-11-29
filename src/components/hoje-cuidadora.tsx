@@ -26,6 +26,12 @@ import { cn } from "@/lib/cn";
 import { FILTRO_RELATO } from "@/lib/diario";
 import { FotoDoDia } from "@/components/foto-do-dia";
 import { COLUNAS_PEDIDO, ordenarPedidos, pendenciaDo, type PedidoExame } from "@/lib/pedidos-exame";
+import {
+  COLUNAS_CONSULTA_MARCAR,
+  ordenarConsultas,
+  pendenciaDaConsulta,
+  type ConsultaMarcar,
+} from "@/lib/consultas-marcar";
 
 type DiaContado = { quando: string; quemId: string | null } | null;
 
@@ -80,11 +86,25 @@ const titulo = (feito: boolean) => cn("block text-lg font-semibold leading-tight
  * O que está parado e precisa de alguém. Não é tarefa do dia (não entra na barra de
  * progresso) nem atalho: só aparece quando há pendência e some quando é resolvida.
  */
-function ParaResolver({ pedidos, esperando }: { pedidos: PedidoExame[]; esperando: number }) {
-  const itens = pedidos.flatMap((p) => {
-    const pendencia = pendenciaDo(p);
-    return pendencia ? [{ chave: p.id, href: `/pedidos?abrir=${p.id}`, ...pendencia }] : [];
-  });
+function ParaResolver({
+  pedidos,
+  consultas,
+  esperando,
+}: {
+  pedidos: PedidoExame[];
+  consultas: ConsultaMarcar[];
+  esperando: number;
+}) {
+  const itens = [
+    ...consultas.flatMap((c) => {
+      const pendencia = pendenciaDaConsulta(c);
+      return pendencia ? [{ chave: c.id, href: `/consultas/marcar?abrir=${c.id}`, ...pendencia }] : [];
+    }),
+    ...pedidos.flatMap((p) => {
+      const pendencia = pendenciaDo(p);
+      return pendencia ? [{ chave: p.id, href: `/pedidos?abrir=${p.id}`, ...pendencia }] : [];
+    }),
+  ];
   if (esperando > 0) {
     itens.unshift({
       chave: "remedios-esperando",
@@ -126,6 +146,7 @@ export function HojeCuidadora({ primeiroNome }: { primeiroNome: string }) {
   const [dados, setDados] = useState<Dados | null>(null);
   const [esperando, setEsperando] = useState(0);
   const [pedidos, setPedidos] = useState<PedidoExame[]>([]);
+  const [consultasMarcar, setConsultasMarcar] = useState<ConsultaMarcar[]>([]);
   const [recarga, setRecarga] = useState(0);
   const [aberta, setAberta] = useState<string | null>(null);
   const [nota, setNota] = useState("");
@@ -168,6 +189,11 @@ export function HojeCuidadora({ primeiroNome }: { primeiroNome: string }) {
         .select(COLUNAS_PEDIDO)
         .eq("idoso_id", idosoId)
         .in("status", ["falta_marcar", "marcado", "feito", "resultado_enviado"]);
+      const { data: cms } = await supabase
+        .from("consulta_agendar")
+        .select(COLUNAS_CONSULTA_MARCAR)
+        .eq("idoso_id", idosoId)
+        .in("status", ["falta_marcar", "marcada"]);
       const remedios = (ms ?? []) as unknown as Remedio[];
       const tarefas = (ts ?? []) as unknown as Tarefa[];
       const [{ data: ds }, { data: rs }] = await Promise.all([
@@ -192,6 +218,7 @@ export function HojeCuidadora({ primeiroNome }: { primeiroNome: string }) {
       if (cancelado) return;
       setEsperando(nEsperando ?? 0);
       setPedidos(ordenarPedidos((pes ?? []) as PedidoExame[]));
+      setConsultasMarcar(ordenarConsultas((cms ?? []) as ConsultaMarcar[]));
       setDados({
         remedios,
         doses: (ds ?? []) as unknown as RegistroDose[],
@@ -430,7 +457,7 @@ export function HojeCuidadora({ primeiroNome }: { primeiroNome: string }) {
 
       {idosoId && <FotoDoDia idosoId={idosoId} nome={membership.idosoNome ?? "quem você cuida"} recarga={recarga} />}
 
-      <ParaResolver pedidos={pedidos} esperando={esperando} />
+      <ParaResolver pedidos={pedidos} consultas={consultasMarcar} esperando={esperando} />
 
       <section className="flex flex-col gap-3" aria-label="Quando precisar">
         <h2 className="text-lg font-semibold text-ink">Quando precisar</h2>

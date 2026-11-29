@@ -29,6 +29,7 @@ import {
 } from "@/lib/novidades";
 import { EVENTO_REMEDIOS } from "@/lib/revisoes";
 import { EVENTO_PEDIDOS } from "@/lib/pedidos-exame";
+import { EVENTO_CONSULTAS_MARCAR } from "@/lib/consultas-marcar";
 import { cn } from "@/lib/cn";
 
 const DIAS = 7;
@@ -47,8 +48,10 @@ type Dados = {
   remedios: Remedio[];
   doses: RegistroDose[];
   diaContado: boolean;
-  /** o próximo exame marcado ou volta ao médico com data */
+  /** o próximo exame ou consulta com data */
   proximo: { dia: string; tipo: "Exame" | "Consulta" } | null;
+  /** quantos esperam ser marcados */
+  semMarcar: { consultas: number; exames: number };
   resumo: Resumo | null;
   automatica: boolean;
   pauta: number;
@@ -67,7 +70,7 @@ async function carregar(idosoId: string, clinico: boolean): Promise<Dados> {
   const { data: auth } = await supabase.auth.getUser();
   const eu = auth.user?.id ?? "";
 
-  const [diario, sintomas, meds, tarefas, consultas, exames, pedidos, humores, checkins, visao, idoso, pauta, voltas] =
+  const [diario, sintomas, meds, tarefas, consultas, exames, pedidos, humores, checkins, visao, idoso, pauta, voltas, paraMarcar] =
     await Promise.all([
       supabase
         .from("entrada_diario")
@@ -103,6 +106,7 @@ async function carregar(idosoId: string, clinico: boolean): Promise<Dados> {
       supabase.from("idoso").select("visao_auto").eq("id", idosoId).maybeSingle(),
       supabase.from("item_pauta").select("id", { count: "exact", head: true }).eq("idoso_id", idosoId).is("resolvido_em", null).is("deleted_at", null),
       supabase.from("consulta").select("retorno_em").eq("idoso_id", idosoId).is("deleted_at", null).gte("retorno_em", hoje).order("retorno_em").limit(1),
+      supabase.from("consulta_agendar").select("status, dia").eq("idoso_id", idosoId).in("status", ["falta_marcar", "marcada"]),
     ]);
 
   const remedios = (meds.data ?? []) as unknown as Remedio[];
@@ -202,6 +206,9 @@ async function carregar(idosoId: string, clinico: boolean): Promise<Dados> {
       .filter((p) => p.status === "marcado" && p.dia && p.dia >= hoje)
       .map((p) => ({ dia: p.dia as string, tipo: "Exame" as const })),
     ...(voltas.data ?? []).map((c) => ({ dia: c.retorno_em as string, tipo: "Consulta" as const })),
+    ...(paraMarcar.data ?? [])
+      .filter((c) => c.status === "marcada" && c.dia && (c.dia as string) >= hoje)
+      .map((c) => ({ dia: c.dia as string, tipo: "Consulta" as const })),
   ].sort((a, b) => a.dia.localeCompare(b.dia));
 
   return {
@@ -215,6 +222,10 @@ async function carregar(idosoId: string, clinico: boolean): Promise<Dados> {
     doses: registros,
     diaContado: !!(relato?.length || humores.data?.length || checkins.data?.length),
     proximo: marcados[0] ?? null,
+    semMarcar: {
+      consultas: (paraMarcar.data ?? []).filter((c) => c.status === "falta_marcar").length,
+      exames: todosPedidos.filter((p) => p.status === "falta_marcar").length,
+    },
     resumo,
     automatica: !!idoso.data?.visao_auto,
     pauta: pauta.count ?? 0,
@@ -234,7 +245,7 @@ export function PainelFamilia() {
 
   useEffect(() => {
     const atualizar = () => setVersao((v) => v + 1);
-    const eventos = ["focus", EVENTO_REMEDIOS, EVENTO_PEDIDOS];
+    const eventos = ["focus", EVENTO_REMEDIOS, EVENTO_PEDIDOS, EVENTO_CONSULTAS_MARCAR];
     for (const e of eventos) window.addEventListener(e, atualizar);
     return () => {
       for (const e of eventos) window.removeEventListener(e, atualizar);
@@ -321,6 +332,17 @@ function ComoEsta({ dados, nome }: { dados: Dados; nome: string }) {
     },
     { previstas: 0, registradas: 0 },
   );
+  const { consultas: consultasSem, exames: examesSem } = dados.semMarcar;
+  const semData = consultasSem + examesSem;
+  const proximo = dados.proximo
+    ? { valor: diaMes(dados.proximo.dia), abaixo: dados.proximo.tipo, href: dados.proximo.tipo === "Consulta" ? "/consultas" : "/pedidos" }
+    : semData
+      ? {
+          valor: "Falta marcar",
+          abaixo: consultasSem && examesSem ? `${semData} itens` : consultasSem ? "Consulta" : "Exame",
+          href: consultasSem ? "/consultas" : "/pedidos",
+        }
+      : { valor: "Nenhum", abaixo: undefined, href: "/pedidos" };
   const numero = (rotulo: string, valor: string, href: string, abaixo?: string) => (
     <Link href={href} className="px-3 py-3 hover:bg-panel">
       <p className="text-xs text-subtle">{rotulo}</p>
@@ -366,12 +388,7 @@ function ComoEsta({ dados, nome }: { dados: Dados; nome: string }) {
         <div className="grid grid-cols-3 divide-x divide-line border-t border-line">
           {numero("Remédios hoje", doses.previstas ? `${doses.registradas} de ${doses.previstas}` : "Sem dose", "/medicacao")}
           {numero("Dia contado", dados.diaContado ? "Sim" : "Ainda não", "/diario")}
-          {numero(
-            "Próximo exame ou consulta",
-            dados.proximo ? diaMes(dados.proximo.dia) : "Nenhum",
-            dados.proximo?.tipo === "Consulta" ? "/consultas" : "/pedidos",
-            dados.proximo?.tipo,
-          )}
+          {numero("Próximo exame ou consulta", proximo.valor, proximo.href, proximo.abaixo)}
         </div>
       </div>
       {dados.falhou && <p className="text-sm text-danger" role="alert">Parte das informações não carregou. Confira a internet.</p>}

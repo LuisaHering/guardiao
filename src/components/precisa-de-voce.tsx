@@ -13,6 +13,7 @@ import { carregarRevisoes, EVENTO_REMEDIOS } from "@/lib/revisoes";
 import { carregarPedidos, EVENTO_PEDIDOS_FAMILIA, type PedidoFamilia } from "@/lib/pedidos-familia";
 import { COLUNAS_PEDIDO, EVENTO_PEDIDOS, textoFaltaMarcar, type PedidoExame } from "@/lib/pedidos-exame";
 import { CartaoPedidoFamilia } from "@/components/pedidos-familia";
+import { COLUNAS_CONSULTA_MARCAR, EVENTO_CONSULTAS_MARCAR, type ConsultaMarcar } from "@/lib/consultas-marcar";
 import { reabrirRevisoes } from "@/components/popup-revisao";
 import { cn } from "@/lib/cn";
 
@@ -24,6 +25,7 @@ type Dados = {
   nomes: Record<string, string>;
   eu: string;
   exames: PedidoExame[];
+  consultas: ConsultaMarcar[];
 };
 
 const MUDOU = { novo: "adicionou", alterar: "mudou", suspender: "suspendeu" } as const;
@@ -49,7 +51,7 @@ export function PrecisaDeVoce({ idosoId, admin }: { idosoId: string; admin: bool
 
   useEffect(() => {
     const atualizar = () => setVersao((v) => v + 1);
-    const eventos = ["focus", EVENTO_REMEDIOS, EVENTO_PEDIDOS, EVENTO_PEDIDOS_FAMILIA];
+    const eventos = ["focus", EVENTO_REMEDIOS, EVENTO_PEDIDOS, EVENTO_PEDIDOS_FAMILIA, EVENTO_CONSULTAS_MARCAR];
     for (const e of eventos) window.addEventListener(e, atualizar);
     return () => {
       for (const e of eventos) window.removeEventListener(e, atualizar);
@@ -62,7 +64,7 @@ export function PrecisaDeVoce({ idosoId, admin }: { idosoId: string; admin: bool
       const supabase = createClient();
       const { data: auth } = await supabase.auth.getUser();
       const eu = auth.user?.id ?? "";
-      const [exclusoes, leituras, revisoes, familia, { data: pendentes }, { data: exames }] =
+      const [exclusoes, leituras, revisoes, familia, { data: pendentes }, { data: exames }, { data: consultas }] =
         await Promise.all([
           admin ? carregarExclusoes(supabase, idosoId) : Promise.resolve([]),
           admin ? carregarLeituras(supabase, idosoId) : Promise.resolve([]),
@@ -76,6 +78,12 @@ export function PrecisaDeVoce({ idosoId, admin }: { idosoId: string; admin: bool
             .select(COLUNAS_PEDIDO)
             .eq("idoso_id", idosoId)
             .in("status", ["falta_marcar", "resultado_enviado"])
+            .order("falta_desde"),
+          supabase
+            .from("consulta_agendar")
+            .select(COLUNAS_CONSULTA_MARCAR)
+            .eq("idoso_id", idosoId)
+            .eq("status", "falta_marcar")
             .order("falta_desde"),
         ]);
       if (cancelado) return;
@@ -99,6 +107,7 @@ export function PrecisaDeVoce({ idosoId, admin }: { idosoId: string; admin: bool
         ),
         nomes: familia?.nomes ?? {},
         exames: (exames ?? []) as PedidoExame[],
+        consultas: (consultas ?? []) as ConsultaMarcar[],
       });
     })();
     return () => {
@@ -111,7 +120,7 @@ export function PrecisaDeVoce({ idosoId, admin }: { idosoId: string; admin: bool
   // Um exame que já está num pedido de conferência não aparece duas vezes.
   const noPedido = new Set(dados.pedidos.map((p) => p.pedido_exame_id).filter(Boolean));
   const exames = dados.exames.filter((e) => !noPedido.has(e.id));
-  const total = dados.revisoes.length + dados.remedios.length + dados.pedidos.length + exames.length;
+  const total = dados.revisoes.length + dados.remedios.length + dados.pedidos.length + exames.length + dados.consultas.length;
   if (total === 0) return null;
 
   return (
@@ -149,6 +158,15 @@ export function PrecisaDeVoce({ idosoId, admin }: { idosoId: string; admin: bool
         .map((p) => (
           <CartaoPedidoFamilia key={p.id} pedido={p} nomes={dados.nomes} eu={dados.eu} semApagar />
         ))}
+
+      {dados.consultas.map((c) => {
+        const falta = textoFaltaMarcar(c);
+        return (
+          <Cartao key={c.id} urgente={falta.tom === "perigo"} titulo={`Marcar médico: ${c.quem}`} detalhe={falta.texto}>
+            <Link href={`/consultas/marcar?abrir=${c.id}`} className={atalho}>Abrir</Link>
+          </Cartao>
+        );
+      })}
 
       {exames.map((e) => {
         const conferir = e.status === "resultado_enviado";

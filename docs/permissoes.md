@@ -346,6 +346,20 @@ parado: remédio esperando a família, exame sem marcar, exame marcado sem o dia
 resultado e resultado sem os valores conferidos. Ela não entra na contagem do dia e só aparece
 quando há pendência.
 
+## Consulta para marcar
+
+Às vezes o que falta é marcar um médico. Qualquer pessoa da rede anota qual, à mão (em Consultas
+ou em Vamos ao médico) ou no fim da consulta, respondendo **"pediu para voltar, falta marcar"**; o
+nome do médico entra na anotação quando é informado. O caminho é o mesmo do exame: **falta marcar,
+marcada** (o dia é opcional) **e feita**. Com dia, vira tarefa na tela Hoje, e "não consegui" volta
+para falta marcar. Aparece em "Para resolver" (quem cuida), em "Precisa de você" (família) e no
+quadro "Próximo exame ou consulta"; fica em vermelho depois de **uma semana**, quando o
+administrador é avisado; na véspera, há lembrete. Quem anotou e o administrador apagam, em qualquer
+situação. Tudo por funções do banco, testadas em `20261129110000_consulta_para_marcar.sql`.
+
+**Limite:** os lembretes são gerados quando alguém abre o aplicativo, sem notificação com o celular
+fechado. O aplicativo não marca a consulta com o consultório.
+
 ## Pedidos e resultados de exame
 
 Conferido um resultado que chegou sem pedido, ele passa a ter o **nome do exame** (antes ficava

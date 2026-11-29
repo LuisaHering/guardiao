@@ -476,14 +476,18 @@ function Detalhe({ idosoId, pedido, admin, onVoltar }: { idosoId: string; pedido
   );
 }
 
-function Marcar({
+export function Marcar({
   pedido,
+  pergunta = "Quando é o exame?",
+  rotuloLocal = "Laboratório (se souber)",
   ocupado,
   podeSemDia,
   onGuardar,
   onCancelar,
 }: {
-  pedido: PedidoExame;
+  pedido: Pick<PedidoExame, "dia" | "hora" | "laboratorio">;
+  pergunta?: string;
+  rotuloLocal?: string;
   ocupado: boolean;
   podeSemDia: boolean;
   /** dia null = marcado, sem saber o dia */
@@ -506,7 +510,7 @@ function Marcar({
   const valido = !passado && !horaSemDia && (!!dia || podeSemDia);
   return (
     <div ref={formulario} className="flex scroll-mt-16 flex-col gap-3">
-      <p className="text-xl font-bold text-ink">Quando é o exame?</p>
+      <p className="text-xl font-bold text-ink">{pergunta}</p>
       {podeSemDia && <p className="text-base text-subtle">Se você não souber, pode guardar sem preencher.</p>}
       <button
         type="button"
@@ -525,7 +529,7 @@ function Marcar({
         <Input type="time" value={hora} onChange={(e) => setHora(e.target.value)} className="h-14 text-lg" />
       </label>
       <label className="flex flex-col gap-1 text-base text-subtle">
-        Laboratório (se souber)
+        {rotuloLocal}
         <Input value={lab} maxLength={120} onChange={(e) => setLab(e.target.value)} className="h-14 text-lg" />
       </label>
       {passado && <p className="text-base text-danger" role="alert">Esse dia já passou. Escolha outro.</p>}
