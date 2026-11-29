@@ -20,15 +20,11 @@ type Dados = {
   /** frases do que está no pop-up de revisão (só administrador) */
   revisoes: string[];
   remedios: string[];
-  avisos: { id: string; titulo: string; texto: string; urgente: boolean }[];
   pedidos: PedidoFamilia[];
   nomes: Record<string, string>;
   eu: string;
   exames: PedidoExame[];
 };
-
-// Avisos que já têm o próprio cartão aqui.
-const JA_MOSTRADOS = ["pedido_familia", "remedio_nao_diario", "remedio_pede_aprovacao", "pedido_de_exclusao", "leitura_papel"];
 
 const MUDOU = { novo: "adicionou", alterar: "mudou", suspender: "suspendeu" } as const;
 const LEU = { receita: "enviou uma receita", pedido_exame: "enviou um pedido de exame", resultado: "conferiu um resultado de exame" } as const;
@@ -66,7 +62,7 @@ export function PrecisaDeVoce({ idosoId, admin }: { idosoId: string; admin: bool
       const supabase = createClient();
       const { data: auth } = await supabase.auth.getUser();
       const eu = auth.user?.id ?? "";
-      const [exclusoes, leituras, revisoes, familia, { data: pendentes }, { data: avisos }, { data: exames }] =
+      const [exclusoes, leituras, revisoes, familia, { data: pendentes }, { data: exames }] =
         await Promise.all([
           admin ? carregarExclusoes(supabase, idosoId) : Promise.resolve([]),
           admin ? carregarLeituras(supabase, idosoId) : Promise.resolve([]),
@@ -75,12 +71,6 @@ export function PrecisaDeVoce({ idosoId, admin }: { idosoId: string; admin: bool
           admin
             ? supabase.from("remedio_pendente").select("nome").eq("idoso_id", idosoId).eq("status", "esperando")
             : Promise.resolve({ data: [] }),
-          supabase
-            .from("alerta_destinatario")
-            .select("id, texto, alerta:alerta_id(idoso_id, tipo, titulo, severidade)")
-            .eq("usuario_id", eu)
-            .is("lido_em", null)
-            .limit(50),
           supabase
             .from("pedido_exame")
             .select(COLUNAS_PEDIDO)
@@ -92,11 +82,6 @@ export function PrecisaDeVoce({ idosoId, admin }: { idosoId: string; admin: bool
 
       // O que veio de uma foto é decidido junto com ela, não remédio por remédio.
       const cobertas = new Set(leituras.flatMap((l) => l.cobre));
-      type Aviso = {
-        id: string;
-        texto: string | null;
-        alerta: { idoso_id: string; tipo: string; titulo: string | null; severidade: string | null } | null;
-      };
       setDados({
         eu,
         revisoes: [
@@ -105,19 +90,6 @@ export function PrecisaDeVoce({ idosoId, admin }: { idosoId: string; admin: bool
           ...revisoes.filter((r) => !cobertas.has(r.chave)).map((r) => `${r.quem} ${MUDOU[r.tipo]} ${r.remedio.nome}`),
         ],
         remedios: (pendentes ?? []).map((p) => p.nome as string),
-        avisos: ((avisos ?? []) as unknown as Aviso[])
-          .filter(
-            (a) =>
-              a.alerta?.idoso_id === idosoId &&
-              !JA_MOSTRADOS.includes(a.alerta.tipo) &&
-              (a.alerta.severidade === "urgente" || a.alerta.tipo === "silencio_escalado"),
-          )
-          .map((a) => ({
-            id: a.id,
-            titulo: a.alerta!.titulo ?? "Aviso",
-            texto: a.texto ?? "",
-            urgente: a.alerta!.severidade === "urgente",
-          })),
         // Só o que espera por mim: aberto e dirigido a mim, ou o que eu disse que resolvo.
         pedidos: (familia?.pedidos ?? []).filter(
           (p) =>
@@ -139,7 +111,7 @@ export function PrecisaDeVoce({ idosoId, admin }: { idosoId: string; admin: bool
   // Um exame que já está num pedido de conferência não aparece duas vezes.
   const noPedido = new Set(dados.pedidos.map((p) => p.pedido_exame_id).filter(Boolean));
   const exames = dados.exames.filter((e) => !noPedido.has(e.id));
-  const total = dados.revisoes.length + dados.remedios.length + dados.avisos.length + dados.pedidos.length + exames.length;
+  const total = dados.revisoes.length + dados.remedios.length + dados.pedidos.length + exames.length;
   if (total === 0) return null;
 
   return (
@@ -171,12 +143,6 @@ export function PrecisaDeVoce({ idosoId, admin }: { idosoId: string; admin: bool
           <Link href="/medicacao" className={atalho}>Ver</Link>
         </Cartao>
       )}
-
-      {dados.avisos.map((a) => (
-        <Cartao key={a.id} urgente={a.urgente} titulo={a.titulo} detalhe={a.texto}>
-          <Link href="/alertas" className={atalho}>Ver</Link>
-        </Cartao>
-      ))}
 
       {[...dados.pedidos]
         .sort((a, b) => Number(b.urgente) - Number(a.urgente))

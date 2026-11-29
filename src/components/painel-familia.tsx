@@ -9,6 +9,7 @@ import { createClient } from "@/lib/supabase/client";
 import { useRole } from "@/lib/role-context";
 import { PrecisaDeVoce } from "@/components/precisa-de-voce";
 import { AdesaoSemana } from "@/components/adesao-semana";
+import { AlertasNoPainel } from "@/components/alertas-no-painel";
 import { ExamesForaDaFaixa } from "@/components/exames-fora-da-faixa";
 import { ResumoTarefas } from "@/components/resumo-tarefas";
 import { CompletudePerfil } from "@/components/completude-perfil";
@@ -287,6 +288,9 @@ export function PainelFamilia() {
       <div className="contents lg:col-span-2 lg:flex lg:flex-col lg:gap-6">
         <div className="order-2 empty:hidden">
           <PrecisaDeVoce idosoId={idosoId} admin={admin} />
+        </div>
+        <div className="order-2">
+          <AlertasNoPainel idosoId={idosoId} />
         </div>
         <div className="order-4">
           <Acompanhamento idosoId={idosoId} dados={dados} clinico={clinico} />

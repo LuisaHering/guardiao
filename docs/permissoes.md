@@ -230,8 +230,9 @@ quando há algo) e **o que aconteceu** nos últimos 7 dias. Remédios da semana,
 tarefas, pauta e perfil ficam em "Acompanhamento", recolhido. Cada informação aparece uma vez só.
 O painel da própria pessoa cuidada não mudou.
 
-As novidades são **frases montadas por regra**, sem IA (`src/lib/novidades.ts`, com testes). Em
-"Precisa de você", as revisões do administrador abrem o mesmo pop-up; pedidos para a família entram
+As novidades são **frases montadas por regra**, sem IA (`src/lib/novidades.ts`, com testes). Os
+**alertas não lidos** têm um quadro próprio no painel. Em "Precisa de você", as revisões do
+administrador abrem o mesmo pop-up; pedidos para a família entram
 só quando esperam por quem está vendo; apagar um pedido fica na página de pedidos.
 
 ### Visão 360 sozinha
@@ -345,6 +346,10 @@ resultado e resultado sem os valores conferidos. Ela não entra na contagem do d
 quando há pendência.
 
 ## Pedidos e resultados de exame
+
+Conferido um resultado que chegou sem pedido, ele passa a ter o **nome do exame** (antes ficava
+"Resultado de dd/mm", igual a outro ainda por conferir), e o aviso de "resultado enviado" sai dos
+não lidos. Testado em `20261129100000_resultado_conferido.sql`.
 
 Pedido e resultado podem ser colocados por quem cuida ou pela família, lado a lado, na aba de
 exames e no envio de papel. O pedido nasce da foto conferida (ou anotado à mão pelo
