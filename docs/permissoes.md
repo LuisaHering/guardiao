@@ -88,7 +88,10 @@ consultas, diretivas e folha de cuidado) são montadas a partir do que já exist
 arquivo.
 
 **Envio de um papel.** Quem cuida (ou qualquer membro) envia a foto de uma receita, pedido de
-exame, atestado ou outro papel. Ela chega ao administrador numa caixa própria, com aviso. Quem
+exame, atestado ou outro papel. Ela aparece na mesma lista dos outros documentos, com "enviado
+por", e o administrador recebe um aviso com o link para Documentos. Para apagar um papel desses,
+a tela mostra antes o que sai junto. Guardar em pasta ou marcar para consultas conta como a
+família ter aceitado o envio. Quem
 enviou não consegue marcar o próprio envio para consultas nem colocá-lo em uma pasta. Um
 registro nunca pode apontar para o arquivo de outro (caminho único e imutável): sem isso, criar
 um registro apontando para um arquivo escondido daria acesso a ele. Os documentos não são

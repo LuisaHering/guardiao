@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/client";
 import { useRole } from "@/lib/role-context";
 import { Badge, Button, Card, Input } from "@/components/ui";
 import { DocumentosCuidadora } from "@/components/papeis";
+import { ApagarEnvio } from "@/components/apagar-envio";
 import { abrirArquivo, LIMITE_DOCUMENTO as LIMITE, nomeSeguro, rotuloEnvio, TIPOS_ACEITOS } from "@/lib/documentos";
 
 type Pasta = { id: string; pai_id: string | null; nome: string };
@@ -308,7 +309,8 @@ function DocumentosFamilia() {
     recarregar();
   }
 
-  // Mexer num envio de quem cuida já o tira da caixa de entrada.
+  // Guardar em pasta ou marcar para consultas conta como a família ter aceitado o envio
+  // (a partir daí, quem enviou precisa da confirmação para apagar).
   const aoOrganizar = (d: Doc) => (d.envio && !d.guardado_em ? { guardado_em: new Date().toISOString() } : {});
   const moverDoc = (d: Doc, pastaId: string) => atualizarDoc(d, { pasta_id: pastaId || null, ...aoOrganizar(d) });
   const alternarLevar = (d: Doc) => atualizarDoc(d, { levar_consulta: !d.levar_consulta, ...aoOrganizar(d) });
@@ -346,11 +348,8 @@ function DocumentosFamilia() {
   const pastaAtual = atual && !atual.startsWith("auto:") ? pastas.find((p) => p.id === atual) ?? null : null;
   const autoAtual = atual?.startsWith("auto:") ? AUTOMATICAS.find((a) => a.id === atual.slice(5)) ?? null : null;
   const subpastas = pastas.filter((p) => (p.pai_id ?? null) === (pastaAtual?.id ?? null));
-  // Envios de quem cuida que ainda ninguém guardou ficam numa caixa própria.
-  const novos = docs.filter((d) => d.envio && !d.guardado_em);
-  const docsAqui = docs.filter(
-    (d) => (d.pasta_id ?? null) === (pastaAtual?.id ?? null) && !(d.envio && !d.guardado_em),
-  );
+  // Tudo numa lista só: o que a administração enviou e o que chegou por foto de papel.
+  const docsAqui = docs.filter((d) => (d.pasta_id ?? null) === (pastaAtual?.id ?? null));
   const nDocsEm = (id: string) => docs.filter((d) => d.pasta_id === id).length;
 
   // caminho de migalhas
@@ -468,45 +467,6 @@ function DocumentosFamilia() {
             </Card>
           )}
 
-          {naRaiz && novos.length > 0 && (
-            <Card className="flex flex-col gap-3 border-warn/50">
-              <h2 className="text-sm font-semibold text-ink">Enviados por quem cuida ({novos.length})</h2>
-              {novos.map((d) => (
-                <div key={d.id} className="flex flex-col gap-2 border-t border-line pt-3">
-                  <p className="text-sm text-ink">
-                    <strong>{rotuloEnvio(d.envio)}</strong> · {d.nome}
-                    <span className="block text-xs text-subtle">
-                      {dataBr(d.created_at)}
-                      {d.autor_id ? ` · enviado por ${nomes[d.autor_id] ?? "alguém da rede"}` : ""}
-                    </span>
-                  </p>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Button onClick={() => abrir("documentos", d.arquivo_url)} className="h-9 px-3 text-xs">Abrir</Button>
-                    {conferidos.has(d.id) && (
-                      <span className="rounded-lg bg-success/10 px-3 py-2 text-xs font-medium text-success">Já lida e conferida</span>
-                    )}
-                    {d.envio === "receita" && !conferidos.has(d.id) && (
-                      <Link href={`/receitas?documento=${d.id}`} className="inline-flex h-9 items-center rounded-lg border border-line px-3 text-xs font-medium text-ink hover:bg-panel">
-                        Ler como receita
-                      </Link>
-                    )}
-                    {admin && (
-                      <>
-                        <select aria-label={`Guardar ${d.nome} em uma pasta`} value="" onChange={(e) => e.target.value && moverDoc(d, e.target.value === "-" ? "" : e.target.value)} className="h-9 rounded-lg border border-line bg-card px-2 text-xs text-ink">
-                          <option value="">Guardar em...</option>
-                          <option value="-">Sem pasta</option>
-                          {pastas.map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}
-                        </select>
-                        <Button variant="ghost" onClick={() => alternarLevar(d)} className="h-9 px-2 text-xs">Levar nas consultas</Button>
-                        <Button variant="ghost" onClick={() => removerDoc(d)} className="h-9 px-2 text-xs">Remover</Button>
-                      </>
-                    )}
-                  </div>
-                </div>
-              ))}
-            </Card>
-          )}
-
           {/* pastas automáticas (só na raiz) */}
           {naRaiz && (
             <section className="flex flex-col gap-2">
@@ -593,14 +553,24 @@ function DocumentosFamilia() {
               </p>
             )}
             {docsAqui.map((d) => (
-              <Card key={d.id} className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+              <Card key={d.id} className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
                 <div className="min-w-0">
                   <p className="truncate text-sm font-medium text-ink">{d.nome}</p>
                   <p className="text-xs text-subtle">
-                    {[dataBr(d.created_at), tamanhoLegivel(d.tamanho), d.autor_id ? `enviado por ${nomes[d.autor_id] ?? "alguém da rede"}` : ""]
+                    {[
+                      d.envio && !d.nome.startsWith(rotuloEnvio(d.envio)) ? rotuloEnvio(d.envio) : "",
+                      dataBr(d.created_at),
+                      tamanhoLegivel(d.tamanho),
+                      d.autor_id ? `enviado por ${nomes[d.autor_id] ?? "alguém da rede"}` : "",
+                    ]
                       .filter(Boolean)
                       .join(" · ")}
                   </p>
+                  {d.envio === "receita" && !conferidos.has(d.id) && (
+                    <Link href={`/receitas?documento=${d.id}`} className="inline-flex min-h-9 items-center text-xs font-medium text-primary underline underline-offset-4">
+                      Ler como receita
+                    </Link>
+                  )}
                   {admin ? (
                     <label className="mt-1 flex w-fit cursor-pointer items-center gap-2 text-xs text-ink">
                       <input type="checkbox" checked={d.levar_consulta} onChange={() => alternarLevar(d)} />
@@ -626,18 +596,26 @@ function DocumentosFamilia() {
                         ))}
                       </select>
                       <Button variant="ghost" onClick={() => renomearDoc(d)} className="h-8 px-2 text-xs">Renomear</Button>
-                      <Button variant="ghost" onClick={() => removerDoc(d)} className="h-8 px-2 text-xs">Remover</Button>
+                      {!d.envio && (
+                        <Button variant="ghost" onClick={() => removerDoc(d)} className="h-8 px-2 text-xs">Remover</Button>
+                      )}
                     </>
                   )}
                 </div>
+                {/* o que chegou por foto de papel pode ter virado dado: o apagar mostra o que sai junto */}
+                {d.envio && (
+                  <div className="sm:basis-full">
+                    <ApagarEnvio documentoId={d.id} rotulo="Apagar este papel" onApagado={recarregar} />
+                  </div>
+                )}
               </Card>
             ))}
           </section>
 
           {naRaiz && admin && (
             <p className="text-xs text-subtle">
-              Quem cuida não vê as pastas: vê só os documentos marcados como &quot;levar nas consultas&quot; e o que ela
-              mesma enviou.
+              Quem cuida não vê as pastas: vê só os documentos marcados como &quot;levar nas consultas&quot; e o que a
+              própria pessoa enviou.
             </p>
           )}
           <p className="text-xs text-subtle">
