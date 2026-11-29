@@ -31,7 +31,7 @@ const pular = "min-h-11 self-center px-3 text-base text-subtle underline underli
 const voltarEstilo =
   "-ml-2 inline-flex h-11 w-fit items-center gap-2 rounded-lg px-2 text-base font-medium text-ink hover:bg-panel";
 
-function Urgencia() {
+export function Urgencia() {
   return (
     <p className="rounded-xl bg-danger/10 p-3 text-lg font-semibold text-danger">
       Se for grave,{" "}

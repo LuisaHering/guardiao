@@ -277,6 +277,12 @@ A conversa com a IA continua no menu; só deixou de ser o destino desse item.
 **Limite:** o aviso aparece quando a família abre o aplicativo, sem notificação com o celular
 fechado. Ele não substitui uma ligação nem o 192.
 
+No Diário de quem cuida, os registros anteriores ficam recolhidos em "Ver o que já foi
+registrado". **Sintoma novo** segue o mesmo desenho: o que está sentindo, se está forte (cinco
+opções em palavras, guardadas como gravidade de 1 a 5) e há quanto tempo, com o lembrete do 192
+quando é forte. Diferente de "Doente" e "Com dor" no relato do dia, o sintoma anotado aqui **não
+gera aviso** para a família, e a tela final diz isso.
+
 ## Foto do dia
 
 Quem cuida tem na tela Hoje o botão "Tirar foto de ‹nome›". Ele fica fora do checklist, porque

@@ -4,6 +4,9 @@ import { useCallback, useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useRole } from "@/lib/role-context";
 import { Button, Card, Field } from "@/components/ui";
+import { SintomaNovo } from "@/components/sintoma-novo";
+import { Recolhido } from "@/components/recolhido";
+import { DURACOES, rotuloDuracao } from "@/lib/sintomas";
 
 type Sintoma = {
   id: string;
@@ -14,13 +17,6 @@ type Sintoma = {
   resolvido_em: string | null;
   autor_id: string | null;
 };
-
-const DURACOES: { valor: string; rotulo: string }[] = [
-  { valor: "hoje", rotulo: "Começou hoje" },
-  { valor: "alguns_dias", rotulo: "Alguns dias" },
-  { valor: "algumas_semanas", rotulo: "Algumas semanas" },
-  { valor: "meses_ou_mais", rotulo: "Meses ou mais" },
-];
 
 const GRAVIDADES = [1, 2, 3, 4, 5];
 
@@ -38,10 +34,6 @@ function dataHora(iso: string) {
     hour: "2-digit",
     minute: "2-digit",
   });
-}
-
-function rotuloDuracao(v: string | null) {
-  return DURACOES.find((d) => d.valor === v)?.rotulo ?? null;
 }
 
 export default function SintomasPage() {
@@ -142,6 +134,70 @@ export default function SintomasPage() {
     );
   }
 
+  // Quem cuida responde uma pergunta por vez; a família escreve no formulário.
+  const cuidador = membership.role === "cuidador";
+
+  const historico = (
+      <div className="flex flex-col gap-3">
+        {!cuidador && <h2 className="text-sm font-medium text-ink">Histórico</h2>}
+        {carregando && <p className="text-sm text-subtle">Carregando...</p>}
+        {!carregando && sintomas.length === 0 && (
+          <p className="text-sm text-subtle">Nenhum sintoma registrado ainda.</p>
+        )}
+        {sintomas.map((s) => (
+          <Card key={s.id} className="flex flex-col gap-2">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2">
+                <span
+                  className={`inline-flex h-6 w-6 items-center justify-center rounded-full text-xs font-semibold ${corGravidade(
+                    s.gravidade,
+                  )}`}
+                >
+                  {s.gravidade ?? "-"}
+                </span>
+                <span className="text-xs text-subtle">{dataHora(s.data)}</span>
+              </div>
+              <div className="flex items-center gap-1">
+                <Button
+                  variant="ghost"
+                  onClick={() => resolver(s.id, !s.resolvido_em)}
+                  className="h-7 px-2 text-xs"
+                >
+                  {s.resolvido_em ? "Reabrir" : "Marcar como resolvido"}
+                </Button>
+                {(membership.admin || s.autor_id === eu) && (
+                  <Button variant="ghost" onClick={() => remover(s)} className="h-7 px-2 text-xs">
+                    Remover
+                  </Button>
+                )}
+              </div>
+            </div>
+            {s.resolvido_em && (
+              <p className="text-xs font-medium text-success">
+                Resolvido em {dataHora(s.resolvido_em)}
+              </p>
+            )}
+            <p className={`text-sm ${s.resolvido_em ? "text-subtle" : "text-ink"}`}>{s.descricao}</p>
+            {rotuloDuracao(s.duracao_declarada) && (
+              <p className="text-xs text-subtle">
+                {rotuloDuracao(s.duracao_declarada)}
+              </p>
+            )}
+          </Card>
+        ))}
+      </div>
+  );
+
+  if (cuidador && idosoId) {
+    return (
+      <div className="mx-auto flex max-w-2xl flex-col gap-6">
+        <h1 className="text-2xl font-semibold text-ink">Sintoma novo</h1>
+        <SintomaNovo idosoId={idosoId} nome={membership.idosoNome ?? "a pessoa"} onSalvo={carregar} />
+        <Recolhido rotulo="Ver sintomas já registrados">{historico}</Recolhido>
+      </div>
+    );
+  }
+
   return (
     <div className="mx-auto flex max-w-2xl flex-col gap-6">
       <div>
@@ -209,54 +265,7 @@ export default function SintomasPage() {
         </form>
       </Card>
 
-      <div className="flex flex-col gap-3">
-        <h2 className="text-sm font-medium text-ink">Histórico</h2>
-        {carregando && <p className="text-sm text-subtle">Carregando...</p>}
-        {!carregando && sintomas.length === 0 && (
-          <p className="text-sm text-subtle">Nenhum sintoma registrado ainda.</p>
-        )}
-        {sintomas.map((s) => (
-          <Card key={s.id} className="flex flex-col gap-2">
-            <div className="flex items-center justify-between gap-3">
-              <div className="flex items-center gap-2">
-                <span
-                  className={`inline-flex h-6 w-6 items-center justify-center rounded-full text-xs font-semibold ${corGravidade(
-                    s.gravidade,
-                  )}`}
-                >
-                  {s.gravidade ?? "-"}
-                </span>
-                <span className="text-xs text-subtle">{dataHora(s.data)}</span>
-              </div>
-              <div className="flex items-center gap-1">
-                <Button
-                  variant="ghost"
-                  onClick={() => resolver(s.id, !s.resolvido_em)}
-                  className="h-7 px-2 text-xs"
-                >
-                  {s.resolvido_em ? "Reabrir" : "Marcar como resolvido"}
-                </Button>
-                {(membership.admin || s.autor_id === eu) && (
-                  <Button variant="ghost" onClick={() => remover(s)} className="h-7 px-2 text-xs">
-                    Remover
-                  </Button>
-                )}
-              </div>
-            </div>
-            {s.resolvido_em && (
-              <p className="text-xs font-medium text-success">
-                Resolvido em {dataHora(s.resolvido_em)}
-              </p>
-            )}
-            <p className={`text-sm ${s.resolvido_em ? "text-subtle" : "text-ink"}`}>{s.descricao}</p>
-            {rotuloDuracao(s.duracao_declarada) && (
-              <p className="text-xs text-subtle">
-                {rotuloDuracao(s.duracao_declarada)}
-              </p>
-            )}
-          </Card>
-        ))}
-      </div>
+      {historico}
     </div>
   );
 }

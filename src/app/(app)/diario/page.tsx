@@ -12,6 +12,7 @@ import {
   type LigadosAEntrada,
 } from "@/lib/diario";
 import { ContarODia } from "@/components/contar-o-dia";
+import { Recolhido } from "@/components/recolhido";
 import { hojeBR, horaBR } from "@/lib/medicacao";
 
 type Entrada = {
@@ -163,6 +164,67 @@ export default function DiarioPage() {
   // Quem cuida responde uma pergunta por vez; a família escreve no formulário.
   const cuidador = membership.role === "cuidador";
 
+  const registros = (
+      <div className="flex flex-col gap-3">
+        {!cuidador && <h2 className="text-sm font-medium text-ink">Registros recentes</h2>}
+        {carregando && <p className="text-sm text-subtle">Carregando...</p>}
+        {!carregando && entradas.length === 0 && (
+          <p className="text-sm text-subtle">Nenhuma entrada ainda.</p>
+        )}
+        {entradas.map((e) => (
+          <Card key={e.id} className="flex flex-col gap-2">
+            <div className="flex items-center justify-between">
+              <span className="text-xs text-subtle">{dataHora(e.data)}</span>
+              {(membership.admin || e.autor_id === eu) && (
+                <Button variant="ghost" onClick={() => remover(e)} className="h-9 px-2 text-xs">
+                  Remover
+                </Button>
+              )}
+            </div>
+            {humorDaEntrada(e) && (
+              <p className="text-sm text-ink">
+                <span className="text-subtle">Como estava: </span>
+                {humorDaEntrada(e)}
+              </p>
+            )}
+            {queixaDaEntrada(e) && (
+              <p className="text-sm font-medium text-warn">
+                <span className="text-subtle">Queixa: </span>
+                {queixaDaEntrada(e)}
+              </p>
+            )}
+            {e.alimentacao && (
+              <p className="text-sm text-ink">
+                <span className="text-subtle">Alimentação: </span>
+                {e.alimentacao}
+              </p>
+            )}
+            {e.sono && (
+              <p className="text-sm text-ink">
+                <span className="text-subtle">Sono: </span>
+                {e.sono}
+              </p>
+            )}
+            {e.ocorrencias && (
+              <p className="text-sm text-ink">
+                <span className="text-subtle">Ocorrências: </span>
+                {e.ocorrencias}
+              </p>
+            )}
+            {e.foto_url && fotos[e.id] && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={fotos[e.id]}
+                alt={e.legenda || "Foto do dia"}
+                className="mt-1 max-h-64 w-fit rounded-lg border border-line object-cover"
+              />
+            )}
+            {e.legenda && <p className="text-sm text-ink">{e.legenda}</p>}
+          </Card>
+        ))}
+      </div>
+  );
+
   return (
     <div className="mx-auto flex max-w-2xl flex-col gap-6">
       <div>
@@ -253,64 +315,7 @@ export default function DiarioPage() {
       </Card>
       )}
 
-      <div className="flex flex-col gap-3">
-        <h2 className="text-sm font-medium text-ink">Registros recentes</h2>
-        {carregando && <p className="text-sm text-subtle">Carregando...</p>}
-        {!carregando && entradas.length === 0 && (
-          <p className="text-sm text-subtle">Nenhuma entrada ainda.</p>
-        )}
-        {entradas.map((e) => (
-          <Card key={e.id} className="flex flex-col gap-2">
-            <div className="flex items-center justify-between">
-              <span className="text-xs text-subtle">{dataHora(e.data)}</span>
-              {(membership.admin || e.autor_id === eu) && (
-                <Button variant="ghost" onClick={() => remover(e)} className="h-9 px-2 text-xs">
-                  Remover
-                </Button>
-              )}
-            </div>
-            {humorDaEntrada(e) && (
-              <p className="text-sm text-ink">
-                <span className="text-subtle">Como estava: </span>
-                {humorDaEntrada(e)}
-              </p>
-            )}
-            {queixaDaEntrada(e) && (
-              <p className="text-sm font-medium text-warn">
-                <span className="text-subtle">Queixa: </span>
-                {queixaDaEntrada(e)}
-              </p>
-            )}
-            {e.alimentacao && (
-              <p className="text-sm text-ink">
-                <span className="text-subtle">Alimentação: </span>
-                {e.alimentacao}
-              </p>
-            )}
-            {e.sono && (
-              <p className="text-sm text-ink">
-                <span className="text-subtle">Sono: </span>
-                {e.sono}
-              </p>
-            )}
-            {e.ocorrencias && (
-              <p className="text-sm text-ink">
-                <span className="text-subtle">Ocorrências: </span>
-                {e.ocorrencias}
-              </p>
-            )}
-            {e.foto_url && fotos[e.id] && (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={fotos[e.id]}
-                alt={e.legenda || "Foto do dia"}
-                className="mt-1 max-h-64 w-fit rounded-lg border border-line object-cover"
-              />
-            )}
-            {e.legenda && <p className="text-sm text-ink">{e.legenda}</p>}
-          </Card>
-        ))}
-      </div>
+      {cuidador ? <Recolhido rotulo="Ver o que já foi registrado">{registros}</Recolhido> : registros}
     </div>
   );
 }
