@@ -47,7 +47,8 @@ type Dados = {
   remedios: Remedio[];
   doses: RegistroDose[];
   diaContado: boolean;
-  proximoExame: string | null;
+  /** o próximo exame marcado ou volta ao médico com data */
+  proximo: { dia: string; tipo: "Exame" | "Consulta" } | null;
   resumo: Resumo | null;
   automatica: boolean;
   pauta: number;
@@ -66,7 +67,7 @@ async function carregar(idosoId: string, clinico: boolean): Promise<Dados> {
   const { data: auth } = await supabase.auth.getUser();
   const eu = auth.user?.id ?? "";
 
-  const [diario, sintomas, meds, tarefas, consultas, exames, pedidos, humores, checkins, visao, idoso, pauta] =
+  const [diario, sintomas, meds, tarefas, consultas, exames, pedidos, humores, checkins, visao, idoso, pauta, voltas] =
     await Promise.all([
       supabase
         .from("entrada_diario")
@@ -101,6 +102,7 @@ async function carregar(idosoId: string, clinico: boolean): Promise<Dados> {
         : Promise.resolve({ data: [], error: null }),
       supabase.from("idoso").select("visao_auto").eq("id", idosoId).maybeSingle(),
       supabase.from("item_pauta").select("id", { count: "exact", head: true }).eq("idoso_id", idosoId).is("resolvido_em", null).is("deleted_at", null),
+      supabase.from("consulta").select("retorno_em").eq("idoso_id", idosoId).is("deleted_at", null).gte("retorno_em", hoje).order("retorno_em").limit(1),
     ]);
 
   const remedios = (meds.data ?? []) as unknown as Remedio[];
@@ -195,10 +197,12 @@ async function carregar(idosoId: string, clinico: boolean): Promise<Dados> {
     }
   }
 
-  const proximo = todosPedidos
-    .filter((p) => p.status === "marcado" && p.dia && p.dia >= hoje)
-    .map((p) => p.dia as string)
-    .sort()[0];
+  const marcados = [
+    ...todosPedidos
+      .filter((p) => p.status === "marcado" && p.dia && p.dia >= hoje)
+      .map((p) => ({ dia: p.dia as string, tipo: "Exame" as const })),
+    ...(voltas.data ?? []).map((c) => ({ dia: c.retorno_em as string, tipo: "Consulta" as const })),
+  ].sort((a, b) => a.dia.localeCompare(b.dia));
 
   return {
     novidades,
@@ -210,7 +214,7 @@ async function carregar(idosoId: string, clinico: boolean): Promise<Dados> {
     remedios: remedios.filter((m) => m.ativo),
     doses: registros,
     diaContado: !!(relato?.length || humores.data?.length || checkins.data?.length),
-    proximoExame: proximo ?? null,
+    proximo: marcados[0] ?? null,
     resumo,
     automatica: !!idoso.data?.visao_auto,
     pauta: pauta.count ?? 0,
@@ -317,10 +321,11 @@ function ComoEsta({ dados, nome }: { dados: Dados; nome: string }) {
     },
     { previstas: 0, registradas: 0 },
   );
-  const numero = (rotulo: string, valor: string, href: string) => (
+  const numero = (rotulo: string, valor: string, href: string, abaixo?: string) => (
     <Link href={href} className="px-3 py-3 hover:bg-panel">
       <p className="text-xs text-subtle">{rotulo}</p>
       <p className="text-lg font-semibold leading-tight text-ink">{valor}</p>
+      {abaixo && <p className="text-sm text-subtle">{abaixo}</p>}
     </Link>
   );
   const moldura = "aspect-[4/5] w-[36%] max-w-52 shrink-0 overflow-hidden rounded-xl bg-panel";
@@ -361,7 +366,12 @@ function ComoEsta({ dados, nome }: { dados: Dados; nome: string }) {
         <div className="grid grid-cols-3 divide-x divide-line border-t border-line">
           {numero("Remédios hoje", doses.previstas ? `${doses.registradas} de ${doses.previstas}` : "Sem dose", "/medicacao")}
           {numero("Dia contado", dados.diaContado ? "Sim" : "Ainda não", "/diario")}
-          {numero("Próximo exame", dados.proximoExame ? diaMes(dados.proximoExame) : "Nenhum", "/pedidos")}
+          {numero(
+            "Próximo exame ou consulta",
+            dados.proximo ? diaMes(dados.proximo.dia) : "Nenhum",
+            dados.proximo?.tipo === "Consulta" ? "/consultas" : "/pedidos",
+            dados.proximo?.tipo,
+          )}
         </div>
       </div>
       {dados.falhou && <p className="text-sm text-danger" role="alert">Parte das informações não carregou. Confira a internet.</p>}
