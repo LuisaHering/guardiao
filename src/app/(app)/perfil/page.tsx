@@ -169,8 +169,10 @@ export default function PerfilPage() {
     await carregar();
   }
 
-  async function remover(tabela: "contato_emergencia" | "condicao" | "alergia", id: string) {
-    await supabase.from(tabela).update({ deleted_at: new Date().toISOString() }).eq("id", id);
+  async function remover(tabela: "contato_emergencia" | "condicao" | "alergia", id: string, oQue: string) {
+    if (!window.confirm(`Remover ${oQue}? Sai também da ficha e do QR de emergência.`)) return;
+    const { error } = await supabase.from(tabela).update({ deleted_at: new Date().toISOString() }).eq("id", id);
+    if (error) window.alert("Não consegui remover. Confira a internet e tente de novo.");
     await carregar();
   }
 
@@ -254,6 +256,11 @@ export default function PerfilPage() {
 
       {idoso && (
         <>
+          {!membership?.admin && (
+            <p className="text-sm text-subtle">
+              Você pode adicionar contatos, condições e alergias. Para remover, peça ao administrador.
+            </p>
+          )}
           <Card className="flex flex-col gap-4">
             <h2 className="text-sm font-medium text-ink">Contatos de emergência</h2>
             {contatos.length === 0 && (
@@ -267,9 +274,11 @@ export default function PerfilPage() {
                     {[c.relacao, c.telefone].filter(Boolean).join(" · ")}
                   </p>
                 </div>
-                <Button variant="ghost" onClick={() => remover("contato_emergencia", c.id)} className="h-8 px-2 text-xs">
-                  Remover
-                </Button>
+                {membership?.admin && (
+                  <Button variant="ghost" onClick={() => remover("contato_emergencia", c.id, `o contato ${c.nome}`)} className="h-9 px-2 text-xs">
+                    Remover
+                  </Button>
+                )}
               </div>
             ))}
             <form onSubmit={addContato} className="grid gap-2 sm:grid-cols-4">
@@ -291,9 +300,11 @@ export default function PerfilPage() {
                   <p className="text-sm text-ink">{c.nome}</p>
                   {c.desde && <p className="text-xs text-subtle">desde {c.desde}</p>}
                 </div>
-                <Button variant="ghost" onClick={() => remover("condicao", c.id)} className="h-8 px-2 text-xs">
-                  Remover
-                </Button>
+                {membership?.admin && (
+                  <Button variant="ghost" onClick={() => remover("condicao", c.id, `a condição ${c.nome}`)} className="h-9 px-2 text-xs">
+                    Remover
+                  </Button>
+                )}
               </div>
             ))}
             <form onSubmit={addCondicao} className="grid gap-2 sm:grid-cols-3">
@@ -317,9 +328,11 @@ export default function PerfilPage() {
                   </p>
                   {a.reacao && <p className="text-xs text-subtle">{a.reacao}</p>}
                 </div>
-                <Button variant="ghost" onClick={() => remover("alergia", a.id)} className="h-8 px-2 text-xs">
-                  Remover
-                </Button>
+                {membership?.admin && (
+                  <Button variant="ghost" onClick={() => remover("alergia", a.id, `a alergia a ${a.substancia}`)} className="h-9 px-2 text-xs">
+                    Remover
+                  </Button>
+                )}
               </div>
             ))}
             <form onSubmit={addAlergia} className="grid gap-2 sm:grid-cols-4">

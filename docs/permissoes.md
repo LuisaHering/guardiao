@@ -48,11 +48,19 @@ cuida recebe o operacional, e não os alertas clínicos.
 | Editar o perfil do idoso | administrador | **banco** (RLS) |
 | Convidar ou gerenciar vínculos | administrador | **banco** (RLS) |
 | Registrar medicação, diário, sintomas, consultas, exames, preferências | qualquer membro | **banco** (RLS por vínculo) |
+| Adicionar alergia, condição ou contato de emergência | qualquer membro | **banco** (RLS por vínculo) |
+| Alterar ou remover alergia, condição ou contato de emergência | só o administrador | **banco** (gatilho `guarda_so_admin`) |
+| Alterar ou remover diário, humor, sintoma, preferência ou memória (inclui confirmar e descartar) | quem escreveu ou o administrador | **banco** (gatilho `guarda_autor_ou_admin`) |
+| Marcar um sintoma como resolvido, ou reabrir | qualquer membro | **banco** (mesmo gatilho, só para os campos da resolução) |
 | Ver ou mexer nos dados de outro idoso | ninguém | **banco** (RLS por vínculo) |
 | Cuidador ler observações, visão 360 e diretivas | não | **banco** (leitura só para familiar e titular) |
 | Criar pasta e enviar documento | só o administrador | **banco** |
 | Quem cuida ver pasta, ou documento não marcado que não enviou | não | **banco** (inclui o arquivo no Storage) |
 | Cuidador ler alertas clínicos ou o texto de alerta de outra pessoa | não | **banco** |
+
+Remover pede confirmação na tela, e o botão só aparece para quem pode. As três primeiras
+informações têm regra mais apertada porque alimentam a ficha e o QR de emergência. Testado em
+`20261129140000_quem_pode_alterar.sql`.
 
 ## Verificação no banco
 

@@ -52,6 +52,7 @@ export default function IdentidadePage() {
   const [prefs, setPrefs] = useState<Preferencia[]>([]);
   const [mems, setMems] = useState<Memoria[]>([]);
   const [nomes, setNomes] = useState<Record<string, string>>({});
+  const [eu, setEu] = useState("");
   const [falas, setFalas] = useState<Record<string, Mensagem>>({});
 
   const [categoria, setCategoria] = useState<string>("comunicacao");
@@ -84,6 +85,8 @@ export default function IdentidadePage() {
         .is("deleted_at", null)
         .order("created_at", { ascending: false }),
     ]);
+    const { data: auth } = await supabase.auth.getUser();
+    setEu(auth.user?.id ?? "");
     const prefsLista = (ps ?? []) as Preferencia[];
     const memsLista = (ms ?? []) as Memoria[];
     setPrefs(prefsLista);
@@ -170,8 +173,10 @@ export default function IdentidadePage() {
     await carregar();
   }
 
-  async function remover(tabela: "preferencia" | "memoria", id: string) {
-    await supabase.from(tabela).update({ deleted_at: new Date().toISOString() }).eq("id", id);
+  async function remover(tabela: "preferencia" | "memoria", id: string, pergunta: string) {
+    if (!window.confirm(pergunta)) return;
+    const { error } = await supabase.from(tabela).update({ deleted_at: new Date().toISOString() }).eq("id", id);
+    if (error) window.alert("Não consegui remover. Confira a internet e tente de novo.");
     await carregar();
   }
 
@@ -199,6 +204,9 @@ export default function IdentidadePage() {
       </p>
     );
   }
+
+  // Corrigir, confirmar e remover: quem escreveu ou o administrador (o banco garante).
+  const posso = (autor: string | null) => !!membership.admin || autor === eu;
 
   const aguardando = [
     ...prefs.filter((p) => !p.confirmado).map((p) => ({ tabela: "preferencia" as const, p })),
@@ -252,8 +260,9 @@ export default function IdentidadePage() {
         <h1 className="text-2xl font-semibold text-ink">Quem é {membership.idosoNome}</h1>
         <p className="text-sm text-subtle">
           Preferências, rotinas, o que agrada e o que incomoda, e a história de vida. Quem
-          cuida lê isto para tratar a pessoa do jeito que ela quer ser tratada, e qualquer
-          um que cuida pode complementar e corrigir.
+          cuida lê isto para tratar a pessoa do jeito que ela quer ser tratada. Qualquer um
+          que cuida pode complementar; corrigir ou remover é com quem escreveu ou com o
+          administrador.
         </p>
       </div>
 
@@ -277,14 +286,18 @@ export default function IdentidadePage() {
                   {x.p.valor ? `: ${x.p.valor}` : ""}
                 </p>
                 <Origem autor={x.p.autor_id} origem={x.p.origem} mensagem={x.p.origem_mensagem_id} criado={x.p.created_at} />
-                <div className="flex gap-2">
-                  <Button variant="primary" onClick={() => confirmar("preferencia", x.p.id)} className="h-8 px-3 text-xs">
-                    Confirmar: está fiel
-                  </Button>
-                  <Button variant="ghost" onClick={() => remover("preferencia", x.p.id)} className="h-8 px-3 text-xs">
-                    Descartar
-                  </Button>
-                </div>
+                {posso(x.p.autor_id) ? (
+                  <div className="flex gap-2">
+                    <Button variant="primary" onClick={() => confirmar("preferencia", x.p.id)} className="h-8 px-3 text-xs">
+                      Confirmar: está fiel
+                    </Button>
+                    <Button variant="ghost" onClick={() => remover("preferencia", x.p.id, "Descartar este registro?")} className="h-8 px-3 text-xs">
+                      Descartar
+                    </Button>
+                  </div>
+                ) : (
+                  <p className="text-xs text-subtle">Quem escreveu ou o administrador confirma.</p>
+                )}
               </div>
             ) : (
               <div key={x.m.id} className="flex flex-col gap-2 border-t border-line pt-3 first:border-0 first:pt-0">
@@ -293,14 +306,18 @@ export default function IdentidadePage() {
                   {x.m.conteudo ? `: ${x.m.conteudo}` : ""}
                 </p>
                 <Origem autor={x.m.autor_id} origem={x.m.origem} mensagem={x.m.origem_mensagem_id} criado={x.m.created_at} />
-                <div className="flex gap-2">
-                  <Button variant="primary" onClick={() => confirmar("memoria", x.m.id)} className="h-8 px-3 text-xs">
-                    Confirmar: está fiel
-                  </Button>
-                  <Button variant="ghost" onClick={() => remover("memoria", x.m.id)} className="h-8 px-3 text-xs">
-                    Descartar
-                  </Button>
-                </div>
+                {posso(x.m.autor_id) ? (
+                  <div className="flex gap-2">
+                    <Button variant="primary" onClick={() => confirmar("memoria", x.m.id)} className="h-8 px-3 text-xs">
+                      Confirmar: está fiel
+                    </Button>
+                    <Button variant="ghost" onClick={() => remover("memoria", x.m.id, "Descartar este registro?")} className="h-8 px-3 text-xs">
+                      Descartar
+                    </Button>
+                  </div>
+                ) : (
+                  <p className="text-xs text-subtle">Quem escreveu ou o administrador confirma.</p>
+                )}
               </div>
             ),
           )}
@@ -355,21 +372,23 @@ export default function IdentidadePage() {
                     <span className="font-medium">{p.chave}</span>
                     {p.valor ? `: ${p.valor}` : ""}
                   </p>
-                  <div className="flex shrink-0 gap-1">
-                    <Button
-                      variant="ghost"
-                      onClick={() => {
-                        setEditando(p.id);
-                        setRascunho({ a: p.chave ?? "", b: p.valor ?? "" });
-                      }}
-                      className="h-7 px-2 text-xs"
-                    >
-                      Editar
-                    </Button>
-                    <Button variant="ghost" onClick={() => remover("preferencia", p.id)} className="h-7 px-2 text-xs">
-                      Remover
-                    </Button>
-                  </div>
+                  {posso(p.autor_id) && (
+                    <div className="flex shrink-0 gap-1">
+                      <Button
+                        variant="ghost"
+                        onClick={() => {
+                          setEditando(p.id);
+                          setRascunho({ a: p.chave ?? "", b: p.valor ?? "" });
+                        }}
+                        className="h-7 px-2 text-xs"
+                      >
+                        Editar
+                      </Button>
+                      <Button variant="ghost" onClick={() => remover("preferencia", p.id, `Remover a preferência "${p.chave}"?`)} className="h-7 px-2 text-xs">
+                        Remover
+                      </Button>
+                    </div>
+                  )}
                 </div>
                 <Origem autor={p.autor_id} origem={p.origem} mensagem={p.origem_mensagem_id} criado={p.created_at} />
                 <LinhaEditavel id={p.id} tabela="preferencia" a={p.chave ?? ""} b={p.valor ?? ""} />
@@ -408,21 +427,23 @@ export default function IdentidadePage() {
                   <span className="font-medium">{m.titulo}</span>
                   {m.conteudo ? `: ${m.conteudo}` : ""}
                 </p>
-                <div className="flex shrink-0 gap-1">
-                  <Button
-                    variant="ghost"
-                    onClick={() => {
-                      setEditando(m.id);
-                      setRascunho({ a: m.titulo ?? "", b: m.conteudo ?? "" });
-                    }}
-                    className="h-7 px-2 text-xs"
-                  >
-                    Editar
-                  </Button>
-                  <Button variant="ghost" onClick={() => remover("memoria", m.id)} className="h-7 px-2 text-xs">
-                    Remover
-                  </Button>
-                </div>
+                {posso(m.autor_id) && (
+                  <div className="flex shrink-0 gap-1">
+                    <Button
+                      variant="ghost"
+                      onClick={() => {
+                        setEditando(m.id);
+                        setRascunho({ a: m.titulo ?? "", b: m.conteudo ?? "" });
+                      }}
+                      className="h-7 px-2 text-xs"
+                    >
+                      Editar
+                    </Button>
+                    <Button variant="ghost" onClick={() => remover("memoria", m.id, `Remover a memória "${m.titulo}"?`)} className="h-7 px-2 text-xs">
+                      Remover
+                    </Button>
+                  </div>
+                )}
               </div>
               <Origem autor={m.autor_id} origem={m.origem} mensagem={m.origem_mensagem_id} criado={m.created_at} />
               <LinhaEditavel id={m.id} tabela="memoria" a={m.titulo ?? ""} b={m.conteudo ?? ""} />

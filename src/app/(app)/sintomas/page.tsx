@@ -12,6 +12,7 @@ type Sintoma = {
   duracao_declarada: string | null;
   data: string;
   resolvido_em: string | null;
+  autor_id: string | null;
 };
 
 const DURACOES: { valor: string; rotulo: string }[] = [
@@ -50,6 +51,7 @@ export default function SintomasPage() {
 
   const [carregando, setCarregando] = useState(true);
   const [sintomas, setSintomas] = useState<Sintoma[]>([]);
+  const [eu, setEu] = useState("");
 
   const [descricao, setDescricao] = useState("");
   const [gravidade, setGravidade] = useState(3);
@@ -65,11 +67,13 @@ export default function SintomasPage() {
     setCarregando(true);
     const { data } = await supabase
       .from("sintoma")
-      .select("id, descricao, gravidade, duracao_declarada, data, resolvido_em")
+      .select("id, descricao, gravidade, duracao_declarada, data, resolvido_em, autor_id")
       .eq("idoso_id", idosoId)
       .is("deleted_at", null)
       .order("data", { ascending: false })
       .limit(80);
+    const { data: auth } = await supabase.auth.getUser();
+    setEu(auth.user?.id ?? "");
     setSintomas((data ?? []) as Sintoma[]);
     setCarregando(false);
   }, [supabase, idosoId]);
@@ -120,11 +124,13 @@ export default function SintomasPage() {
     await carregar();
   }
 
-  async function remover(id: string) {
-    await supabase
+  async function remover(sintoma: Sintoma) {
+    if (!window.confirm(`Remover o sintoma "${sintoma.descricao}"? Ele some para todos.`)) return;
+    const { error } = await supabase
       .from("sintoma")
       .update({ deleted_at: new Date().toISOString() })
-      .eq("id", id);
+      .eq("id", sintoma.id);
+    if (error) window.alert("Não consegui remover. Confira a internet e tente de novo.");
     await carregar();
   }
 
@@ -230,13 +236,11 @@ export default function SintomasPage() {
                 >
                   {s.resolvido_em ? "Reabrir" : "Marcar como resolvido"}
                 </Button>
-                <Button
-                  variant="ghost"
-                  onClick={() => remover(s.id)}
-                  className="h-7 px-2 text-xs"
-                >
-                  Remover
-                </Button>
+                {(membership.admin || s.autor_id === eu) && (
+                  <Button variant="ghost" onClick={() => remover(s)} className="h-7 px-2 text-xs">
+                    Remover
+                  </Button>
+                )}
               </div>
             </div>
             {s.resolvido_em && (

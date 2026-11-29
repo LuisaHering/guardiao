@@ -42,6 +42,7 @@ export default function DiarioPage() {
 
   const [carregando, setCarregando] = useState(true);
   const [entradas, setEntradas] = useState<Entrada[]>([]);
+  const [eu, setEu] = useState("");
   const [fotos, setFotos] = useState<Record<string, string>>({});
 
   const [alimentacao, setAlimentacao] = useState("");
@@ -65,6 +66,8 @@ export default function DiarioPage() {
       .order("data", { ascending: false })
       .limit(60);
     const lista = (data ?? []) as Entrada[];
+    const { data: auth } = await supabase.auth.getUser();
+    setEu(auth.user?.id ?? "");
     setEntradas(lista);
 
     // URLs assinadas para as fotos (bucket privado).
@@ -136,11 +139,14 @@ export default function DiarioPage() {
     await carregar();
   }
 
-  async function remover(id: string) {
-    await supabase
+  async function remover(entrada: Entrada) {
+    const junto = entrada.foto_url ? " A foto sai junto." : "";
+    if (!window.confirm(`Remover o registro de ${dataHora(entrada.data)}? Ele some para todos.${junto}`)) return;
+    const { error } = await supabase
       .from("entrada_diario")
       .update({ deleted_at: new Date().toISOString() })
-      .eq("id", id);
+      .eq("id", entrada.id);
+    if (error) window.alert("Não consegui remover. Confira a internet e tente de novo.");
     await carregar();
   }
 
@@ -257,13 +263,11 @@ export default function DiarioPage() {
           <Card key={e.id} className="flex flex-col gap-2">
             <div className="flex items-center justify-between">
               <span className="text-xs text-subtle">{dataHora(e.data)}</span>
-              <Button
-                variant="ghost"
-                onClick={() => remover(e.id)}
-                className="h-7 px-2 text-xs"
-              >
-                Remover
-              </Button>
+              {(membership.admin || e.autor_id === eu) && (
+                <Button variant="ghost" onClick={() => remover(e)} className="h-9 px-2 text-xs">
+                  Remover
+                </Button>
+              )}
             </div>
             {humorDaEntrada(e) && (
               <p className="text-sm text-ink">
