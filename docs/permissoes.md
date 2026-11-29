@@ -362,6 +362,18 @@ fechado. O aplicativo não marca a consulta com o consultório.
 
 ## Pedidos e resultados de exame
 
+No menu há **um item só, "Exames"**: em cima o que está em andamento (marcar, fazer, enviar o
+resultado, conferir) e, abaixo, os resultados conferidos, com as tendências. Ler um laudo,
+corrigir valores e unir nomes ficam numa tela aberta por ali, só para a família. Cada envio mostra
+**quando foi enviado**, para dois parecidos não se confundirem.
+
+**Arquivo repetido.** Antes de enviar um papel, o aplicativo avisa se o mesmo arquivo já está lá,
+dizendo o tipo, o dia, a hora e quem enviou, e quem envia decide. A comparação usa um resumo do
+conteúdo do arquivo (não dá para reconstruir o arquivo a partir dele); para envios anteriores a
+29/11/2026 compara tamanho e tipo, e o aviso diz "parece". Testado em
+`20261129120000_arquivo_repetido.sql`. **Limites:** duas fotos diferentes do mesmo papel não são
+reconhecidas como repetidas, e o envio por "Ler um laudo" não faz essa checagem.
+
 Conferido um resultado que chegou sem pedido, ele passa a ter o **nome do exame** (antes ficava
 "Resultado de dd/mm", igual a outro ainda por conferir), e o aviso de "resultado enviado" sai dos
 não lidos. Testado em `20261129100000_resultado_conferido.sql`.

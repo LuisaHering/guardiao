@@ -83,7 +83,7 @@ export function EnviarResultado({ idosoId, documentoId, onFim }: Props) {
         .in("status", ["falta_marcar", "marcado", "feito"]);
       if (cancelado) return;
       if (error) setErro("Não consegui ver os pedidos. O resultado pode ser enviado mesmo assim.");
-      const lista = ordenarPedidos((data ?? []) as PedidoExame[]);
+      const lista = ordenarPedidos((data ?? []) as unknown as PedidoExame[]);
       setPedidos(lista);
       if (lista.length > 0) return;
       setEscolha("avulso");

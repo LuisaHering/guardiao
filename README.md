@@ -56,6 +56,7 @@ A primeira semana foi de idealização do projeto (definição de tema, cliente 
 - Alertas com estado de leitura por pessoa: exame fora da faixa, alergia nova, mudança de medicação e silêncio de registro (a cuidadora é avisada primeiro e, se persistir, a família)
 - Painel da família: como a pessoa está hoje (foto, humor e resumo curto), o que precisa de você e as novidades em frases, com quem registrou; remédios da semana, exames fora da faixa, tarefas e perfil ficam em "Acompanhamento"
 - Consulta para marcar: anota qual médico falta marcar (inclusive no fim da consulta), acompanha até o dia, com tarefa, lembretes e destaque quando passa de uma semana
+- Exames em um item só de menu, com a data e a hora de cada envio, e aviso quando o mesmo arquivo já foi enviado
 - Visão 360 com atualização diária opcional (desligada de início), na primeira abertura do dia e só quando há registro novo
 - Pauta médica: lista de dúvidas para a próxima consulta, com origem e data
 - Preferências e história de vida ("como quero ser tratado"), com quem afirmou cada registro

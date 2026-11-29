@@ -341,7 +341,7 @@ export default function ExamesPage() {
 
     if (pedidoDeOrigem.current) {
       const falha = await encerrarExame(supabase, pedidoDeOrigem.current, false, caminho);
-      if (falha) setErro("Os valores foram salvos, mas o pedido continua aberto. Conclua em Pedidos de exame.");
+      if (falha) setErro("Os valores foram salvos, mas o pedido continua aberto. Conclua em Exames.");
       pedidoDeOrigem.current = null;
       setVoltaAoPedido(null);
     }
@@ -380,7 +380,10 @@ export default function ExamesPage() {
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-6">
       <div>
-        <h1 className="text-2xl font-semibold text-ink">Exames</h1>
+        <Link href="/pedidos" className="mb-2 inline-flex h-10 items-center gap-2 rounded-lg border border-line bg-card px-3 text-sm font-medium text-ink hover:bg-panel">
+          <span aria-hidden>←</span> Exames
+        </Link>
+        <h1 className="text-2xl font-semibold text-ink">Ler laudos e corrigir</h1>
         <p className="text-sm text-subtle">
           Envie o laudo de {membership.idosoNome} (foto ou PDF). A IA lê os valores
           e você confere todos de uma vez contra o papel. Só o que for confirmado

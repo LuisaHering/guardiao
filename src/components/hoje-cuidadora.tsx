@@ -217,7 +217,7 @@ export function HojeCuidadora({ primeiroNome }: { primeiroNome: string }) {
       const { data: us } = ids.length ? await supabase.from("usuario").select("id, nome").in("id", ids) : { data: [] };
       if (cancelado) return;
       setEsperando(nEsperando ?? 0);
-      setPedidos(ordenarPedidos((pes ?? []) as PedidoExame[]));
+      setPedidos(ordenarPedidos((pes ?? []) as unknown as PedidoExame[]));
       setConsultasMarcar(ordenarConsultas((cms ?? []) as ConsultaMarcar[]));
       setDados({
         remedios,

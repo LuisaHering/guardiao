@@ -19,6 +19,7 @@ import { hojeBR, somarDias } from "@/lib/medicacao";
 import {
   COLUNAS_PEDIDO,
   encerrarExame,
+  enviadoEm,
   enviarResultado,
   EVENTO_PEDIDOS,
   exameFeito,
@@ -39,7 +40,15 @@ const COR: Record<Tom, string> = {
 };
 
 /** `depois`: o que aparece abaixo da lista. Dentro de um pedido, só o pedido. */
-export function PedidosExame({ idosoId, titulo, depois }: { idosoId: string; titulo: string; depois?: React.ReactNode }) {
+export function PedidosExame({
+  idosoId,
+  titulo,
+  depois,
+}: {
+  idosoId: string;
+  titulo: string;
+  depois?: (abrir: (id: string) => void) => React.ReactNode;
+}) {
   const supabase = createClient();
   const membership = useRole();
   const admin = !!membership?.admin;
@@ -73,7 +82,7 @@ export function PedidosExame({ idosoId, titulo, depois }: { idosoId: string; tit
         .limit(60);
       if (cancelado) return;
       setFalha(error ? "Não consegui carregar os exames. Confira a internet." : null);
-      setPedidos(ordenarPedidos((data ?? []) as PedidoExame[]));
+      setPedidos(ordenarPedidos((data ?? []) as unknown as PedidoExame[]));
     })();
     return () => {
       cancelado = true;
@@ -107,7 +116,8 @@ export function PedidosExame({ idosoId, titulo, depois }: { idosoId: string; tit
   }
 
   const abertos = pedidos.filter((p) => p.status !== "concluido");
-  const concluidos = pedidos.filter((p) => p.status === "concluido");
+  // O que tem valores aparece em "Resultados conferidos": repetir aqui confundia.
+  const concluidos = pedidos.filter((p) => p.status === "concluido" && (p.laudo || !p.exame_arquivo));
 
   const linha = (p: PedidoExame) => {
     const s = situacao(p);
@@ -128,6 +138,7 @@ export function PedidosExame({ idosoId, titulo, depois }: { idosoId: string; tit
         <span className="min-w-0 flex-1">
           <span className="block text-lg font-semibold leading-tight text-ink">{p.exames.join(", ")}</span>
           <span className={cn("block text-base font-medium", COR[s.tom])}>{s.texto}</span>
+          {enviadoEm(p) && <span className="block text-sm text-subtle">{enviadoEm(p)}</span>}
         </span>
         <span className="text-2xl text-subtle" aria-hidden>›</span>
       </button>
@@ -150,7 +161,8 @@ export function PedidosExame({ idosoId, titulo, depois }: { idosoId: string; tit
         ))}
       </div>
       {falha && <p className="text-base text-danger" role="alert">{falha}</p>}
-      {!falha && abertos.length === 0 && <p className="text-base text-subtle">Nenhum exame para fazer agora.</p>}
+      <h2 className="pt-1 text-lg font-semibold text-ink">Em andamento</h2>
+      {!falha && abertos.length === 0 && <p className="text-base text-subtle">Nenhum exame esperando.</p>}
       {abertos.map(linha)}
 
       {admin && !anotando && <Button onClick={() => setAnotando(true)} className="h-11">Anotar um pedido à mão</Button>}
@@ -158,11 +170,11 @@ export function PedidosExame({ idosoId, titulo, depois }: { idosoId: string; tit
 
       {concluidos.length > 0 && (
         <details>
-          <summary className="cursor-pointer py-2 text-base font-medium text-subtle">Concluídos ({concluidos.length})</summary>
+          <summary className="cursor-pointer py-2 text-base font-medium text-subtle">Laudos e outros concluídos ({concluidos.length})</summary>
           <div className="mt-2 flex flex-col gap-3">{concluidos.map(linha)}</div>
         </details>
       )}
-      {depois}
+      {depois?.(setAberto)}
     </div>
   );
 }
@@ -324,6 +336,7 @@ function Detalhe({ idosoId, pedido, admin, onVoltar }: { idosoId: string; pedido
       <div>
         <h1 className="text-3xl font-bold leading-tight text-ink">{pedido.exames.join(", ")}</h1>
         {pedido.laboratorio && <p className="text-base text-subtle">{pedido.laboratorio}</p>}
+        {enviadoEm(pedido) && <p className="text-base text-subtle">{enviadoEm(pedido)}</p>}
       </div>
       <Etapas atual={etapaDe[pedido.status]} />
       <p className={cn("w-fit rounded-full px-4 py-1.5 text-base font-semibold", CHIP[s.tom])}>{s.texto}</p>

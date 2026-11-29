@@ -2,7 +2,7 @@
 // estão no banco; aqui é só o que a tela precisa para mostrar.
 
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { enviarPapel } from "@/lib/documentos";
+import { enviarPapel, quandoEnviado } from "@/lib/documentos";
 import { diasEntre, hojeBR } from "@/lib/medicacao";
 
 export type SituacaoPedido = "falta_marcar" | "marcado" | "feito" | "resultado_enviado" | "concluido" | "cancelado";
@@ -25,10 +25,13 @@ export type PedidoExame = {
   /** desde quando falta marcar (recomeça num "não consegui") */
   falta_desde: string;
   created_at: string;
+  /** quando o resultado e a foto do pedido foram enviados */
+  resultado?: { created_at: string } | null;
+  pedido?: { created_at: string } | null;
 };
 
 export const COLUNAS_PEDIDO =
-  "id, exames, preparo, status, dia, hora, laboratorio, documento_id, resultado_documento_id, exame_arquivo, laudo, falta_desde, created_at";
+  "id, exames, preparo, status, dia, hora, laboratorio, documento_id, resultado_documento_id, exame_arquivo, laudo, falta_desde, created_at, resultado:resultado_documento_id(created_at), pedido:documento_id(created_at)";
 
 /** Disparado quando um pedido muda, para as telas abertas se atualizarem. */
 export const EVENTO_PEDIDOS = "guardiao:pedidos-exame";
@@ -51,6 +54,12 @@ export function textoFaltaMarcar(p: Pick<PedidoExame, "falta_desde">): { texto: 
   };
 }
 
+/** "Resultado enviado em 25/11 às 01:49", para dois envios parecidos não se confundirem. */
+export function enviadoEm(p: PedidoExame): string | null {
+  if (p.resultado) return `Resultado enviado em ${quandoEnviado(p.resultado.created_at)}`;
+  return p.pedido ? `Pedido enviado em ${quandoEnviado(p.pedido.created_at)}` : null;
+}
+
 /** O que está parado num pedido e precisa de alguém. null = nada para resolver agora. */
 export function pendenciaDo(p: PedidoExame): { titulo: string; detalhe: string; tom: Tom } | null {
   const nomes = p.exames.join(", ");
@@ -65,7 +74,7 @@ export function pendenciaDo(p: PedidoExame): { titulo: string; detalhe: string; 
     return { titulo: `Resultado: ${nomes}`, detalhe: "Feito, falta enviar o resultado", tom: "alerta" };
   }
   if (p.status === "resultado_enviado") {
-    return { titulo: `Conferir valores: ${nomes}`, detalhe: "Resultado enviado, falta conferir", tom: "alerta" };
+    return { titulo: `Conferir valores: ${nomes}`, detalhe: `${enviadoEm(p) ?? "Resultado enviado"}, falta conferir`, tom: "alerta" };
   }
   return null;
 }

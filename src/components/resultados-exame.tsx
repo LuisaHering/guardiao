@@ -1,6 +1,6 @@
 "use client";
 
-// Resultados já conferidos, para quem cuida: valores e laudo, só para ver.
+// Resultados já conferidos: valores e laudo. A família tem o caminho para ler, corrigir e unir.
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -77,9 +77,20 @@ export function ValoresDoExame({ arquivo }: { arquivo: string }) {
   );
 }
 
-export function ResultadosExame({ idosoId }: { idosoId: string }) {
+export function ResultadosExame({
+  idosoId,
+  familia,
+  onAbrirEnvio,
+}: {
+  idosoId: string;
+  familia?: boolean;
+  /** abre o envio de onde os valores vieram (é lá que ele pode ser apagado) */
+  onAbrirEnvio?: (pedidoId: string) => void;
+}) {
   const supabase = createClient();
   const [exames, setExames] = useState<Exame[] | null>(null);
+  // arquivo dos valores -> pedido de onde vieram
+  const [envios, setEnvios] = useState<Record<string, string>>({});
   const [erro, setErro] = useState<string | null>(null);
 
   useEffect(() => {
@@ -92,8 +103,15 @@ export function ResultadosExame({ idosoId }: { idosoId: string }) {
         .is("deleted_at", null)
         .order("data", { ascending: false })
         .limit(12);
+      const { data: ps } = await supabase
+        .from("pedido_exame")
+        .select("id, exame_arquivo")
+        .eq("idoso_id", idosoId)
+        .eq("status", "concluido")
+        .not("exame_arquivo", "is", null);
       if (cancelado) return;
       if (error) setErro("Não consegui carregar os resultados.");
+      setEnvios(Object.fromEntries((ps ?? []).map((p) => [p.exame_arquivo as string, p.id as string])));
       setExames((data ?? []) as unknown as Exame[]);
     })();
     return () => {
@@ -103,7 +121,12 @@ export function ResultadosExame({ idosoId }: { idosoId: string }) {
 
   return (
     <section className="flex flex-col gap-3">
-      <h2 className="text-lg font-semibold text-ink">Resultados</h2>
+      <h2 className="pt-1 text-lg font-semibold text-ink">Resultados conferidos</h2>
+      {familia && (
+        <Link href="/exames" className="flex min-h-14 items-center justify-center rounded-2xl border-2 border-line bg-card px-3 text-center text-lg font-semibold text-ink">
+          Ler um laudo, corrigir ou unir nomes
+        </Link>
+      )}
       {!!exames?.length && (
         <Link href="/tendencias" className="flex min-h-14 items-center justify-center rounded-2xl border-2 border-line bg-card text-lg font-semibold text-ink">
           Ver como os valores mudaram
@@ -123,11 +146,18 @@ export function ResultadosExame({ idosoId }: { idosoId: string }) {
           <div className="mt-3">
             <ListaDeValores valores={e.exame_resultado} />
           </div>
-          {e.arquivo_url && (
-            <Button className="mt-3 h-12 text-base" onClick={async () => setErro(await abrirArquivo(supabase, "exames", e.arquivo_url as string))}>
-              Ver o laudo
-            </Button>
-          )}
+          <div className="mt-3 flex flex-wrap gap-2">
+            {e.arquivo_url && (
+              <Button className="h-12 text-base" onClick={async () => setErro(await abrirArquivo(supabase, "exames", e.arquivo_url as string))}>
+                Ver o laudo
+              </Button>
+            )}
+            {onAbrirEnvio && e.arquivo_url && envios[e.arquivo_url] && (
+              <Button variant="ghost" className="h-12 text-base" onClick={() => onAbrirEnvio(envios[e.arquivo_url as string])}>
+                Abrir o envio
+              </Button>
+            )}
+          </div>
         </details>
       ))}
     </section>

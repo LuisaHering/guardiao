@@ -11,7 +11,7 @@ import { carregarExclusoes } from "@/lib/apagar";
 import { carregarLeituras } from "@/lib/leituras";
 import { carregarRevisoes, EVENTO_REMEDIOS } from "@/lib/revisoes";
 import { carregarPedidos, EVENTO_PEDIDOS_FAMILIA, type PedidoFamilia } from "@/lib/pedidos-familia";
-import { COLUNAS_PEDIDO, EVENTO_PEDIDOS, textoFaltaMarcar, type PedidoExame } from "@/lib/pedidos-exame";
+import { COLUNAS_PEDIDO, enviadoEm, EVENTO_PEDIDOS, textoFaltaMarcar, type PedidoExame } from "@/lib/pedidos-exame";
 import { CartaoPedidoFamilia } from "@/components/pedidos-familia";
 import { COLUNAS_CONSULTA_MARCAR, EVENTO_CONSULTAS_MARCAR, type ConsultaMarcar } from "@/lib/consultas-marcar";
 import { reabrirRevisoes } from "@/components/popup-revisao";
@@ -106,7 +106,7 @@ export function PrecisaDeVoce({ idosoId, admin }: { idosoId: string; admin: bool
               (p.status === "assumido" && p.assumido_por === eu)),
         ),
         nomes: familia?.nomes ?? {},
-        exames: (exames ?? []) as PedidoExame[],
+        exames: (exames ?? []) as unknown as PedidoExame[],
         consultas: (consultas ?? []) as ConsultaMarcar[],
       });
     })();
@@ -176,7 +176,7 @@ export function PrecisaDeVoce({ idosoId, admin }: { idosoId: string; admin: bool
             key={e.id}
             urgente={falta?.tom === "perigo"}
             titulo={conferir ? "Valores de um exame para conferir" : (falta?.texto ?? "")}
-            detalhe={e.exames.join(", ")}
+            detalhe={[e.exames.join(", "), conferir ? enviadoEm(e) : null].filter(Boolean).join(" · ")}
           >
             <Link href={`/pedidos?abrir=${e.id}`} className={atalho}>{conferir ? "Conferir" : "Abrir"}</Link>
           </Cartao>

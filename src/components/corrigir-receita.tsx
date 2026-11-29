@@ -87,7 +87,7 @@ export function CorrigirReceita({ idosoId, leitura }: { idosoId: string; leitura
         receita: receita as Carregado["receita"],
         meds: (ms ?? []) as unknown as Med[],
         pedidosAbertos: new Set((ps ?? []).map((p) => p.id as string)),
-        exames: (es ?? []) as PedidoExame[],
+        exames: (es ?? []) as unknown as PedidoExame[],
       });
     })();
     return () => {
