@@ -37,11 +37,7 @@ export default async function PainelPage() {
         <h1 className="text-2xl font-semibold text-ink">
           {primeiro ? `Olá, ${primeiro}!` : "Olá!"}
         </h1>
-        <p className="text-sm text-subtle">
-          {membership.role === "idoso"
-            ? "Este é o seu espaço no Guardião."
-            : `Hoje com ${membership.idosoNome}.`}
-        </p>
+        {membership.role === "idoso" && <p className="text-sm text-subtle">Este é o seu espaço no Guardião.</p>}
       </div>
 
       {membership.role === "idoso" && (

@@ -34,7 +34,8 @@ import { cn } from "@/lib/cn";
 const DIAS = 7;
 const PRIMEIRAS = 8;
 
-type Resumo = { texto: string; completo: boolean; geradoEm: string };
+/** texto = null: o panorama é antigo e ainda não tem o resumo curto */
+type Resumo = { texto: string | null; geradoEm: string };
 
 type Dados = {
   novidades: Novidade[];
@@ -187,9 +188,8 @@ async function carregar(idosoId: string, clinico: boolean): Promise<Dados> {
   const ultima = visao.data?.[0];
   if (ultima?.conteudo) {
     try {
-      const c = JSON.parse(ultima.conteudo as string) as { destaque?: string; resumo?: string };
-      const texto = c.destaque || c.resumo;
-      if (texto) resumo = { texto, completo: !c.destaque, geradoEm: ultima.gerado_em as string };
+      const c = JSON.parse(ultima.conteudo as string) as { destaque?: string };
+      resumo = { texto: c.destaque || null, geradoEm: ultima.gerado_em as string };
     } catch {
       resumo = null;
     }
@@ -276,12 +276,17 @@ export function PainelFamilia() {
 
   return (
     <div className="flex flex-col gap-6 lg:grid lg:grid-cols-5 lg:items-start">
-      {/* No celular as duas colunas se desfazem e vale a ordem abaixo (order-1 a 4). */}
+      {/* No celular as duas colunas se desfazem e vale a ordem abaixo (order-1 a 5). */}
       <div className="contents lg:col-span-3 lg:flex lg:flex-col lg:gap-6">
         <div className="order-1">
-          <ComoEsta dados={dados} clinico={clinico} admin={admin} atualizando={atualizando} />
+          <ComoEsta dados={dados} nome={membership?.idosoNome ?? "a pessoa"} />
         </div>
-        <div className="order-3">
+        {clinico && (
+          <div className="order-3">
+            <ResumoDaIA resumo={dados.resumo} automatica={dados.automatica} admin={admin} atualizando={atualizando} />
+          </div>
+        )}
+        <div className="order-4">
           <OQueAconteceu dados={dados} />
         </div>
       </div>
@@ -292,7 +297,7 @@ export function PainelFamilia() {
         <div className="order-2">
           <AlertasNoPainel idosoId={idosoId} />
         </div>
-        <div className="order-4">
+        <div className="order-5">
           <Acompanhamento idosoId={idosoId} dados={dados} clinico={clinico} />
         </div>
       </div>
@@ -300,7 +305,7 @@ export function PainelFamilia() {
   );
 }
 
-function ComoEsta({ dados, clinico, admin, atualizando }: { dados: Dados; clinico: boolean; admin: boolean; atualizando: boolean }) {
+function ComoEsta({ dados, nome }: { dados: Dados; nome: string }) {
   const hoje = hojeBR();
   const foto = dados.destaque;
   const url = foto?.foto_url ? dados.links[foto.foto_url] : null;
@@ -312,72 +317,93 @@ function ComoEsta({ dados, clinico, admin, atualizando }: { dados: Dados; clinic
     },
     { previstas: 0, registradas: 0 },
   );
-  const quadro = (rotulo: string, valor: string, href: string) => (
-    <Link href={href} className="rounded-xl bg-panel p-3 hover:opacity-90">
+  const numero = (rotulo: string, valor: string, href: string) => (
+    <Link href={href} className="px-3 py-3 hover:bg-panel">
       <p className="text-xs text-subtle">{rotulo}</p>
-      <p className="text-lg font-semibold text-ink">{valor}</p>
+      <p className="text-lg font-semibold leading-tight text-ink">{valor}</p>
     </Link>
   );
+  const moldura = "aspect-[4/5] w-[36%] max-w-52 shrink-0 overflow-hidden rounded-xl bg-panel";
 
   return (
     <section className="flex flex-col gap-2" aria-label="Como está hoje">
-      <div className="flex flex-col gap-3 rounded-2xl border border-line bg-card p-3">
-        {url ? (
-          <a href={url} target="_blank" rel="noopener" className="block overflow-hidden rounded-xl bg-panel">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={url} alt={foto?.legenda || "Foto mais recente"} className="max-h-80 w-full object-contain" />
-          </a>
-        ) : (
-          <p className="rounded-xl bg-panel px-3 py-6 text-center text-sm text-subtle">Nenhuma foto nos últimos {DIAS} dias.</p>
-        )}
-        {(foto || dados.humor) && (
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-sm text-subtle">
-              {foto && (
-                <>
-                  {foto.legenda ? `"${foto.legenda}" · ` : ""}
-                  {autor ? `${autor}, ` : ""}
-                  {quandoFoi(foto.data, hoje)}
-                </>
-              )}
-            </p>
-            {dados.humor && (
-              <span className="rounded-full bg-primary-soft px-3 py-1 text-sm font-medium text-primary">{dados.humor}</span>
-            )}
-          </div>
-        )}
-        {clinico && (
-          <div className="flex flex-col gap-1">
-            {atualizando && <IACarregando rotulo="Atualizando o resumo..." />}
-            {dados.resumo ? (
-              <>
-                <p className={cn("text-base text-ink", dados.resumo.completo && "line-clamp-3")}>{dados.resumo.texto}</p>
-                <p className="text-xs text-subtle">
-                  Resumo feito pela IA {quandoFoi(dados.resumo.geradoEm, hoje)} ·{" "}
-                  <Link href="/visao-360" className="text-primary underline">ver visão 360</Link>
-                </p>
-              </>
+      <div className="overflow-hidden rounded-2xl border border-line bg-card">
+        <div className="flex gap-4 p-3">
+          {url ? (
+            // A foto aparece recortada na moldura; tocar abre inteira.
+            <a href={url} target="_blank" rel="noopener" className={moldura} aria-label="Abrir a foto inteira">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={url} alt={foto?.legenda || "Foto mais recente"} className="h-full w-full object-cover" />
+            </a>
+          ) : (
+            <div className={cn(moldura, "flex items-center justify-center px-2 text-center text-sm text-subtle")}>
+              Sem foto nos últimos {DIAS} dias
+            </div>
+          )}
+          <div className="flex min-w-0 flex-1 flex-col justify-center gap-3">
+            <h2 className="text-xl font-semibold leading-tight text-ink">Como {nome} está</h2>
+            {dados.humor ? (
+              <span className="w-fit rounded-full bg-primary-soft px-3 py-1 text-base font-medium text-primary">{dados.humor}</span>
             ) : (
-              !atualizando && (
-                <p className="text-sm text-subtle">
-                  Ainda não há resumo. <Link href="/visao-360" className="text-primary underline">Gerar na visão 360</Link>
-                </p>
-              )
+              <p className="text-sm text-subtle">Hoje ainda não contaram como está.</p>
             )}
-            {admin && !dados.automatica && (
-              <p className="text-xs text-subtle">
-                O resumo não se atualiza sozinho. <Link href="/visao-360" className="text-primary underline">Mudar</Link>
-              </p>
+            {foto && (
+              <div className="text-sm text-subtle">
+                {foto.legenda && <p className="text-base text-ink">&quot;{foto.legenda}&quot;</p>}
+                <p>
+                  Foto de {quandoFoi(foto.data, hoje)}
+                  {autor ? ` · ${autor}` : ""}
+                </p>
+              </div>
             )}
           </div>
-        )}
-      </div>
-      <div className="grid grid-cols-3 gap-2">
-        {quadro("Remédios hoje", doses.previstas ? `${doses.registradas} de ${doses.previstas}` : "Sem dose", "/medicacao")}
-        {quadro("Dia contado", dados.diaContado ? "Sim" : "Ainda não", "/diario")}
-        {quadro("Próximo exame", dados.proximoExame ? diaMes(dados.proximoExame) : "Nenhum", "/pedidos")}
+        </div>
+        <div className="grid grid-cols-3 divide-x divide-line border-t border-line">
+          {numero("Remédios hoje", doses.previstas ? `${doses.registradas} de ${doses.previstas}` : "Sem dose", "/medicacao")}
+          {numero("Dia contado", dados.diaContado ? "Sim" : "Ainda não", "/diario")}
+          {numero("Próximo exame", dados.proximoExame ? diaMes(dados.proximoExame) : "Nenhum", "/pedidos")}
+        </div>
       </div>
       {dados.falhou && <p className="text-sm text-danger" role="alert">Parte das informações não carregou. Confira a internet.</p>}
+    </section>
+  );
+}
+
+function ResumoDaIA({
+  resumo,
+  automatica,
+  admin,
+  atualizando,
+}: {
+  resumo: Resumo | null;
+  automatica: boolean;
+  admin: boolean;
+  atualizando: boolean;
+}) {
+  const hoje = hojeBR();
+  const link = "text-primary underline";
+  return (
+    <section className="flex flex-col gap-2 rounded-2xl border border-line bg-card p-4" aria-label="Resumo da IA">
+      <h2 className="text-lg font-semibold text-ink">Resumo da IA</h2>
+      {atualizando && <IACarregando rotulo="Atualizando o resumo..." />}
+      {resumo?.texto ? (
+        <p className="text-base text-ink">{resumo.texto}</p>
+      ) : (
+        !atualizando && (
+          <p className="text-sm text-subtle">
+            {resumo ? "O resumo curto aparece na próxima atualização." : "Ainda não há resumo."}
+          </p>
+        )
+      )}
+      <p className="text-xs text-subtle">
+        {resumo ? `Feito ${quandoFoi(resumo.geradoEm, hoje)} · ` : ""}
+        <Link href="/visao-360" className={link}>{resumo ? "ver visão 360" : "Gerar na visão 360"}</Link>
+      </p>
+      {admin && !automatica && (
+        <p className="text-xs text-subtle">
+          Não se atualiza sozinho. <Link href="/visao-360" className={link}>Mudar</Link>
+        </p>
+      )}
     </section>
   );
 }

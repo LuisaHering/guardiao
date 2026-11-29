@@ -223,10 +223,11 @@ testadas na migração `20261125090000_tarefas.sql`.
 
 ## Painel da família
 
-Para quem tem papel de familiar, o painel responde nesta ordem: **como a pessoa está hoje** (a foto
-mais recente da semana, com a data, o humor do dia, o resumo curto da visão 360 e três números:
-remédios de hoje, se o dia foi contado e o próximo exame), **o que precisa de você** (só aparece
-quando há algo) e **o que aconteceu** nos últimos 7 dias. Remédios da semana, exames fora da faixa,
+Para quem tem papel de familiar, o painel responde nesta ordem: **como a pessoa está** (a foto mais
+recente da semana ao lado do humor de hoje e, no rodapé do mesmo cartão, três números: remédios de
+hoje, se o dia foi contado e o próximo exame), **o que precisa de você** (só aparece
+quando há algo) e **o que aconteceu** nos últimos 7 dias. O **resumo da IA** fica em um quadro próprio, abaixo do primeiro
+cartão; um panorama antigo, sem o resumo curto, mostra só o link para a visão 360. Remédios da semana, exames fora da faixa,
 tarefas, pauta e perfil ficam em "Acompanhamento", recolhido. Cada informação aparece uma vez só.
 O painel da própria pessoa cuidada não mudou.
 
