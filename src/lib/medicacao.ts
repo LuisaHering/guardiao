@@ -585,6 +585,33 @@ export function classificarRemedio(lido: RemedioLido, ativos: Remedio[], hoje: s
   return { acao: "novo", agenda: agendaParaGravar(agenda), instrucoes: texto || null, recorrencia, duracao };
 }
 
+/**
+ * Como um remédio lido aparece na tela Receitas, onde a família corrige antes de cadastrar. A
+ * interpretação é a mesma de quem cuida: o que não entraria sozinho vem desmarcado e com o
+ * motivo.
+ */
+export function linhaDeReceita(
+  classe: Classificacao,
+  texto: string,
+  hoje: string = hojeBR(),
+): { incluir: boolean; agenda: Agenda; aviso: string | null } {
+  if (classe.acao === "novo") {
+    const naoDiario = classe.recorrencia ? "Não é de todo dia: confira os dias no papel." : null;
+    return { incluir: true, agenda: classe.agenda, aviso: naoDiario };
+  }
+  // para o que não entra sozinho, o formulário vem com o que deu para entender do texto
+  const agenda: Agenda = { ...agendaVazia(hoje), ...sugerirAgenda(texto) };
+  const aviso =
+    classe.acao === "ja_toma"
+      ? "Já está na lista de remédios."
+      : classe.acao === "mudar"
+        ? `Já está na lista, e o papel parece mudar. ${classe.mudancas.join(" ")} Para mudar, vá em Medicação.`
+        : classe.acao === "parar"
+          ? "O papel parece mandar parar este remédio. Se for isso, suspenda em Medicação."
+          : `Confira antes de marcar: ${classe.motivo}.`;
+  return { incluir: false, agenda, aviso };
+}
+
 /** "dia": escolher quando, nos que não são de todo dia. "muda": o que vai mudar na lista. */
 export type Pergunta = "nome" | "como" | "vezes" | "dia" | "hora" | "ate" | "muda";
 

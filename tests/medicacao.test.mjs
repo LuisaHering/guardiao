@@ -346,6 +346,37 @@ test("em uso: os mesmos casos testados na função do QR, no banco", () => {
   assert.equal(emUso(r({ ativo: false }), hoje), false, "suspenso");
 });
 
+const { linhaDeReceita, classificarRemedio: classificarNaTela } = await import("../src/lib/medicacao.ts");
+
+const lidoNaTela = (extra) => ({ nome: "Remedio A", dosagem: "10 mg", frequencia: "1 comprimido pela manhã", observacoes: null, parar: false, duracao_dias: null, medicacao_id: null, ...extra });
+const remedioDaLista = { id: "m1", nome: "Remedio A", dosagem: "10 mg", instrucoes: null, horarios: ["manha"], frequencia: "diaria", dias_semana: [], intervalo_dias: null, inicio: "2026-11-01", fim: null };
+const linhaNaTela = (l, ativos = []) => linhaDeReceita(classificarNaTela(l, ativos, "2026-11-29"), l.frequencia ?? "", "2026-11-29");
+
+test("tela Receitas: remédio novo de todo dia vem marcado, sem aviso", () => {
+  const r = linhaNaTela(lidoNaTela({}));
+  assert.equal(r.incluir, true);
+  assert.equal(r.aviso, null);
+});
+
+test("tela Receitas: semanal vem marcado e pede para conferir os dias", () => {
+  const r = linhaNaTela(lidoNaTela({ frequencia: "1 comprimido uma vez por semana" }));
+  assert.equal(r.incluir, true);
+  assert.equal(r.agenda.frequencia, "semana");
+  assert.match(r.aviso, /Não é de todo dia/);
+});
+
+test("tela Receitas: duração escrita define o último dia", () => {
+  assert.equal(linhaNaTela(lidoNaTela({ frequencia: "1 comprimido pela manhã por 7 dias" })).agenda.fim, "2026-12-05");
+});
+
+test("tela Receitas: o que não entra sozinho vem desmarcado e com o motivo", () => {
+  assert.match(linhaNaTela(lidoNaTela({}), [remedioDaLista]).aviso, /Já está na lista/);
+  assert.match(linhaNaTela(lidoNaTela({ dosagem: "20 mg" }), [remedioDaLista]).aviso, /parece mudar/);
+  assert.match(linhaNaTela(lidoNaTela({ dosagem: null })).aviso, /não deu para ler a dose/);
+  assert.match(linhaNaTela(lidoNaTela({ parar: true })).aviso, /mandar parar/);
+  for (const l of [linhaNaTela(lidoNaTela({}), [remedioDaLista]), linhaNaTela(lidoNaTela({ dosagem: null })), linhaNaTela(lidoNaTela({ parar: true }))]) assert.equal(l.incluir, false);
+});
+
 const { perguntasDoRemedio } = await import("../src/lib/medicacao.ts");
 
 test("conferência: remédio de todo dia confere tudo o que vai para a lista", () => {

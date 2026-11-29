@@ -98,6 +98,13 @@ um registro apontando para um arquivo escondido daria acesso a ele. Os documento
 enviados à IA, com duas exceções: a foto de receita ou de pedido de exame enviada por esse
 caminho (seção abaixo) e o "Ler como receita", quando a família escolhe.
 
+**Há uma leitura de receita só** (`/api/ia/papel` e `lib/leituras.ts`), usada pelo envio por foto e
+pela tela Receitas, com as mesmas regras de interpretação (`classificarRemedio`): semanal, mensal,
+dose única, duração, "parar" e remédio que já está na lista. Mudam as telas: quem cuida confere uma
+pergunta por vez; na tela Receitas a família corrige os campos, e o que não entraria sozinho vem
+desmarcado e com o motivo. Nos dois caminhos vão à IA a imagem e os nomes e doses dos remédios em
+uso, para ela apontar o que já está na lista.
+
 Regras testadas nas migrações `20261124130000_documentos.sql` e
 `20261125100000_consulta_e_documentos.sql`.
 

@@ -140,7 +140,7 @@ export function EnviarFoto({ idosoId, tipos, onEnviado }: { idosoId: string; tip
         ),
       )}
       <p className="text-sm text-subtle">
-        A foto de receita ou de pedido de exame é lida pela {NOME_PROVEDOR}, e você confere antes de valer.{AVISO_PLANO_GRATIS}
+        A foto de receita ou de pedido de exame é lida pela {NOME_PROVEDOR} (os nomes dos remédios em uso vão junto), e você confere antes de valer.{AVISO_PLANO_GRATIS}
       </p>
       {mensagem && (
         <p className={`rounded-2xl p-3 text-center text-base font-medium ${mensagem.ok ? "bg-success/10 text-success" : "bg-danger/10 text-danger"}`} role="status">

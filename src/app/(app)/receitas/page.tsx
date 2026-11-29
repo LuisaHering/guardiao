@@ -1,17 +1,17 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { Acao, AcaoLink, BarraDeAcoes } from "@/components/barra-de-acoes";
 import { useRole } from "@/lib/role-context";
-import { Badge, Button, Card, Field, Input } from "@/components/ui";
-import { extensaoDoArquivo, reduzirParaIA } from "@/lib/imagem";
-import { normalizar } from "@/lib/analitos";
+import { Button, Card, Field, Input } from "@/components/ui";
+import { extensaoDoArquivo } from "@/lib/imagem";
+import { lerPapel } from "@/lib/leituras";
 import { AVISO_PLANO_GRATIS, NOME_PROVEDOR } from "@/lib/ai/nome-provedor";
 import { IACarregando } from "@/components/ia-carregando";
-import type { ReceitaExtraida } from "@/lib/ai/schemas";
 import { CamposAgenda } from "@/components/campos-agenda";
-import { agendaParaGravar, agendaVazia, sugerirAgenda, validarAgenda, type Agenda } from "@/lib/medicacao";
+import { agendaParaGravar, linhaDeReceita, validarAgenda, type Agenda } from "@/lib/medicacao";
 
 type Linha = {
   incluir: boolean;
@@ -20,7 +20,8 @@ type Linha = {
   frequencia: string;
   observacoes: string;
   agenda: Agenda;
-  jaExiste: boolean;
+  /** por que conferir com atenção, ou por que veio desmarcado */
+  aviso: string | null;
 };
 
 type Receita = {
@@ -46,7 +47,6 @@ export default function ReceitasPage() {
   const [receitas, setReceitas] = useState<Receita[]>([]);
   const [medsPorReceita, setMedsPorReceita] = useState<Record<string, string[]>>({});
   const [docs, setDocs] = useState<Record<string, string>>({});
-  const [ativos, setAtivos] = useState<string[]>([]);
 
   const [arquivo, setArquivo] = useState<File | null>(null);
   const [lendo, setLendo] = useState(false);
@@ -56,6 +56,8 @@ export default function ReceitasPage() {
     medico: string;
     data: string;
     legivel: boolean;
+    /** o papel também pede exames: esta tela não os cadastra */
+    exames: string[];
     linhas: Linha[];
   } | null>(null);
   const [salvando, setSalvando] = useState(false);
@@ -111,7 +113,6 @@ export default function ReceitasPage() {
     setReceitas(lista);
 
     const meds = (ms ?? []) as { nome: string; receita_id: string | null }[];
-    setAtivos(meds.map((m) => normalizar(m.nome)));
     const porReceita: Record<string, string[]> = {};
     for (const m of meds) {
       if (!m.receita_id) continue;
@@ -143,41 +144,33 @@ export default function ReceitasPage() {
     setErro(null);
     setLendo(true);
     setRevisao(null);
-    try {
-      const enviado = await reduzirParaIA(arquivo);
-      const form = new FormData();
-      form.append("idosoId", idosoId);
-      form.append("arquivo", enviado, arquivo.type === "application/pdf" ? "receita.pdf" : "receita.jpg");
-      const resp = await fetch("/api/ia/receita", { method: "POST", body: form });
-      const json = await resp.json();
-      if (!resp.ok) {
-        setErro(json.erro ?? "Não consegui ler a receita.");
-        setLendo(false);
-        return;
-      }
-      const r = json.receita as ReceitaExtraida;
-      setRevisao({
-        medico: r.medico ?? "",
-        data: r.data ?? "",
-        legivel: r.legivel,
-        linhas: r.medicamentos.map((m) => {
-          const jaExiste = ativos.includes(normalizar(m.nome));
-          return {
-            incluir: !jaExiste,
-            nome: m.nome,
-            dosagem: m.dosagem ?? "",
-            frequencia: m.frequencia ?? "",
-            observacoes: m.observacoes ?? "",
-            // Sugestão a partir do texto lido; quem confirma é a pessoa.
-            agenda: { ...agendaVazia(), ...sugerirAgenda(`${m.frequencia ?? ""} ${m.observacoes ?? ""}`) },
-            jaExiste,
-          };
-        }),
-      });
-    } catch {
-      setErro("Sem conexão com o servidor. Tente de novo.");
-    }
+    // A mesma leitura e as mesmas regras do envio por foto de quem cuida (lib/leituras).
+    const leitura = await lerPapel(supabase, idosoId, arquivo);
     setLendo(false);
+    if ("erro" in leitura) {
+      setErro(leitura.erro);
+      return;
+    }
+    const { papel, remedios } = leitura;
+    setRevisao({
+      medico: papel.medico ?? "",
+      data: papel.data ?? "",
+      legivel: papel.legivel,
+      exames: papel.exames,
+      linhas: papel.medicamentos.map((m, i) => {
+        const { incluir, agenda, aviso } = linhaDeReceita(remedios[i].classe, remedios[i].texto);
+        // a sugestão é um ponto de partida; quem confirma é a pessoa
+        return {
+          incluir,
+          nome: m.nome,
+          dosagem: m.dosagem ?? "",
+          frequencia: m.frequencia ?? "",
+          observacoes: m.observacoes ?? "",
+          agenda,
+          aviso,
+        };
+      }),
+    });
   }
 
   async function removerReceita(id: string, comRemedios: boolean) {
@@ -323,8 +316,8 @@ export default function ReceitasPage() {
         </Button>
         {lendo && <IACarregando rotulo="Lendo a receita..." />}
         <p className="text-xs text-subtle">
-          A imagem é enviada à {NOME_PROVEDOR} para a leitura. Nada é cadastrado
-          sem a sua confirmação.{AVISO_PLANO_GRATIS}
+          A imagem e os nomes dos remédios em uso são enviados à {NOME_PROVEDOR} para a
+          leitura. Nada é cadastrado sem a sua confirmação.{AVISO_PLANO_GRATIS}
         </p>
       </Card>
 
@@ -353,6 +346,13 @@ export default function ReceitasPage() {
             </Field>
           </div>
 
+          {revisao.exames.length > 0 && (
+            <p className="rounded-lg bg-panel p-3 text-sm text-ink">
+              Este papel também pede exames: {revisao.exames.join(", ")}. Anote em{" "}
+              <Link href="/pedidos" className="text-primary underline">Exames</Link>.
+            </p>
+          )}
+
           {revisao.linhas.length === 0 && (
             <p className="text-sm text-subtle">
               Não encontrei medicamentos legíveis nesta receita.
@@ -370,8 +370,8 @@ export default function ReceitasPage() {
                   />
                   Cadastrar
                 </label>
-                {l.jaExiste && <Badge tone="warn">já está na lista de medicação</Badge>}
               </div>
+              {l.aviso && <p className="rounded-lg bg-warn/10 p-2 text-sm text-warn">{l.aviso}</p>}
               <div className="grid gap-2 sm:grid-cols-2">
                 <Input
                   value={l.nome}

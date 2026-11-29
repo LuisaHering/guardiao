@@ -29,23 +29,6 @@ export const ResumoConsultaSchema = z.object({
 });
 export type ResumoConsulta = z.infer<typeof ResumoConsultaSchema>;
 
-export const ReceitaSchema = z.object({
-  legivel: z
-    .boolean()
-    .describe("false se a imagem esta ilegivel demais para extrair com seguranca."),
-  medico: z.string().nullable(),
-  data: z.string().nullable().describe("Data da receita no formato AAAA-MM-DD."),
-  medicamentos: z.array(
-    z.object({
-      nome: z.string(),
-      dosagem: z.string().nullable(),
-      frequencia: z.string().nullable(),
-      observacoes: z.string().nullable(),
-    }),
-  ),
-});
-export type ReceitaExtraida = z.infer<typeof ReceitaSchema>;
-
 /** Foto enviada por quem cuida: pode ser receita, pedido de exame ou os dois no mesmo papel. */
 export const PapelSchema = z.object({
   tipo_documento: z.enum(["receita", "pedido_exame", "ambos", "resultado_exame", "outro"]),
