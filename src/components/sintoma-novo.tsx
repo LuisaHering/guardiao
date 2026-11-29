@@ -8,6 +8,7 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui";
 import { useRole } from "@/lib/role-context";
+import { fraseDeAviso } from "@/lib/aviso-familia";
 import { Urgencia } from "@/components/contar-o-dia";
 import { DURACOES, FORCAS, rotuloDuracao, rotuloForca } from "@/lib/sintomas";
 
@@ -33,8 +34,7 @@ export function SintomaNovo({ idosoId, nome, onSalvo }: { idosoId: string; nome:
   const topo = useRef<HTMLDivElement>(null);
   const membership = useRole();
   const quemCuida = membership?.role === "cuidador";
-  // alguém da família cuidando hoje continua sendo da família: o aviso vai aos outros
-  const daFamilia = !quemCuida || !!membership?.modoCuidar;
+  const aviso = fraseDeAviso(membership);
 
   // A cada pergunta a tela vai até ela. Ao abrir, não mexe.
   useEffect(() => {
@@ -82,9 +82,7 @@ export function SintomaNovo({ idosoId, nome, onSalvo }: { idosoId: string; nome:
     return (
       <div ref={topo} className={cartao} role="status">
         <p className="text-2xl font-semibold text-success">✓ Pronto, guardado</p>
-        <p className="text-lg text-ink">
-          {daFamilia ? "Se houver outros familiares, eles são avisados." : "A família foi avisada."} O aviso aparece quando abrirem o aplicativo.
-        </p>
+        <p className="text-lg text-ink">{aviso.depois}</p>
         {forte && <Urgencia />}
         <Link href="/painel" className="flex min-h-16 items-center justify-center rounded-lg bg-primary text-xl font-medium text-white">
           {quemCuida ? "Voltar para Hoje" : "Voltar ao painel"}
@@ -201,9 +199,7 @@ export function SintomaNovo({ idosoId, nome, onSalvo }: { idosoId: string; nome:
           {linha("O que está sentindo", oque.trim())}
           {linha("Força", rotuloForca(forca))}
           {linha("Há quanto tempo", rotuloDuracao(duracao))}
-          <p className="text-base text-subtle">
-            Quando você salvar, {daFamilia ? "os outros familiares são avisados" : "a família é avisada"}.
-          </p>
+          <p className="text-base text-subtle">{aviso.antes}</p>
           {erro && <p className="text-base text-danger" role="alert">{erro}</p>}
           <Button variant="primary" disabled={salvando} onClick={salvar} className="h-16 text-xl">
             {salvando ? "Salvando..." : "Salvar"}

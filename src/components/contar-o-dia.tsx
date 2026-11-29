@@ -9,6 +9,7 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui";
 import { useRole } from "@/lib/role-context";
+import { fraseDeAviso } from "@/lib/aviso-familia";
 import { estaMal, HUMORES, prepararFotoDoDia, subirFotoDoDia, textoDoHumor } from "@/lib/diario";
 import { cn } from "@/lib/cn";
 
@@ -67,10 +68,7 @@ export function ContarODia({ idosoId, nome, temFotoHoje, fotosDeHoje, onSalvo }:
   const [mudou, setMudou] = useState(false);
   const membership = useRole();
   const quemCuida = membership?.role === "cuidador";
-  // O banco avisa só o administrador, e ninguém quando é ele quem registra. Vale o papel de
-  // verdade: alguém da família cuidando hoje continua sendo da família.
-  const adminDeVerdade = membership?.modoCuidar ? membership.modoCuidar.real.admin : !!membership?.admin;
-  const avisado = adminDeVerdade ? null : quemCuida && !membership?.modoCuidar ? "família" : "administrador";
+  const aviso = fraseDeAviso(membership);
 
   // A cada pergunta a tela vai até ela. Ao abrir, não mexe.
   useEffect(() => {
@@ -207,7 +205,7 @@ export function ContarODia({ idosoId, nome, temFotoHoje, fotosDeHoje, onSalvo }:
         <p className="text-2xl font-semibold text-success">✓ Pronto, guardado</p>
         {mal && (
           <>
-            {avisado && <p className="text-lg text-ink">{avisado === "família" ? "A família foi avisada." : "O administrador foi avisado."}</p>}
+            <p className="text-lg text-ink">{aviso.depois}</p>
             <Urgencia />
           </>
         )}
@@ -291,11 +289,7 @@ export function ContarODia({ idosoId, nome, temFotoHoje, fotosDeHoje, onSalvo }:
           <>
             {campo("queixa", "O que está sentindo ou onde dói?", microfone, 500)}
             <Urgencia />
-            {avisado && (
-              <p className="text-base text-subtle">
-                Quando você salvar, {avisado === "família" ? "a família é avisada" : "o administrador é avisado"}.
-              </p>
-            )}
+            <p className="text-base text-subtle">{aviso.antes}</p>
             {botoes(limparESeguir("queixa"))}
           </>
         )}
