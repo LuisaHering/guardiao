@@ -378,6 +378,13 @@ situação. Tudo por funções do banco, testadas em `20261129110000_consulta_pa
 **Limite:** os lembretes são gerados quando alguém abre o aplicativo, sem notificação com o celular
 fechado. O aplicativo não marca a consulta com o consultório.
 
+**A tela Consultas da família** mostra no alto **a próxima**, com o passo que falta ("Já marquei",
+"Dizer o dia" ou "Dizer se já foi"), e as outras que esperam em linhas menores. A ordem é a do
+painel: a que passou da data sem ninguém confirmar, depois as com data (inclusive volta pedida
+pelo médico), depois as que faltam marcar. Em "Anteriores", cada consulta mostra três linhas curtas
+(remédios, exames e volta); "Ver tudo" troca as linhas pelos detalhes. O formulário de registrar
+uma consulta que já foi só abre quando pedido.
+
 ## Pedidos e resultados de exame
 
 No menu há **um item só, "Exames"**: em cima o que está **em andamento** (marcar, fazer, enviar o

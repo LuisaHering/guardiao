@@ -1,209 +1,16 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
-import { Acao, BarraDeAcoes } from "@/components/barra-de-acoes";
 import { useRole } from "@/lib/role-context";
-import { Badge, Button, Card, Field, Input } from "@/components/ui";
-import type { ResumoConsulta } from "@/lib/ai/schemas";
-import { AVISO_PLANO_GRATIS, NOME_PROVEDOR } from "@/lib/ai/nome-provedor";
-import { IACarregando } from "@/components/ia-carregando";
+import { Button, Card, Field, Input } from "@/components/ui";
 import { ConsultaCuidadora } from "@/components/consulta-cuidadora";
-import { ConsultasParaMarcar } from "@/components/consultas-marcar";
+import { ConsultaProxima } from "@/components/consulta-proxima";
+import { ConsultaAnterior, quemAtendeu, type Consulta } from "@/components/consulta-anterior";
 
-type Consulta = {
-  id: string;
-  data: string | null;
-  medico: string | null;
-  especialidade: string | null;
-  audio_url: string | null;
-  status_processamento: string | null;
-  transcricao: string | null;
-  resumo_json: ResumoConsulta | null;
-  retorno_em: string | null;
-};
-
-const MUDANCA: Record<string, string> = {
-  iniciar: "iniciar",
-  suspender: "suspender",
-  ajustar: "ajustar",
-  manter: "manter",
-  mencionado: "citado",
-};
-
-function ConsultaItem({
-  c,
-  audioUrl,
-  onRemover,
-  onAtualizar,
-}: {
-  c: Consulta;
-  audioUrl?: string;
-  onRemover: () => void;
-  onAtualizar: () => Promise<void>;
-}) {
-  const supabase = createClient();
-  const [texto, setTexto] = useState(c.transcricao ?? "");
-  const [aberto, setAberto] = useState(false);
-  const [gerando, setGerando] = useState(false);
-  const [erro, setErro] = useState<string | null>(null);
-  const r = c.resumo_json;
-
-  async function gerar() {
-    setErro(null);
-    setGerando(true);
-    const { error } = await supabase
-      .from("consulta")
-      .update({ transcricao: texto.trim() })
-      .eq("id", c.id);
-    if (error) {
-      setErro(error.message);
-      setGerando(false);
-      return;
-    }
-    try {
-      const resp = await fetch("/api/ia/consulta", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ consultaId: c.id }),
-      });
-      const json = await resp.json();
-      if (!resp.ok) setErro(json.erro ?? "Não consegui gerar o resumo.");
-    } catch {
-      setErro("Sem conexão com o servidor. Tente de novo.");
-    }
-    setGerando(false);
-    await onAtualizar();
-  }
-
-  return (
-    <Card className="flex flex-col gap-3">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <p className="text-sm font-medium text-ink">
-            {[c.medico, c.especialidade].filter(Boolean).join(" · ") || "Consulta"}
-          </p>
-          <p className="text-xs text-subtle">{dataLegivel(c.data)}</p>
-          {c.retorno_em && <p className="text-xs text-ink">Volta marcada: {c.retorno_em.split("-").reverse().join("/")}</p>}
-        </div>
-        <div className="flex items-center gap-2">
-          {c.status_processamento === "concluido" && <Badge tone="success">resumida</Badge>}
-          {c.status_processamento === "falhou" && <Badge tone="warn">falhou</Badge>}
-        </div>
-      </div>
-
-      {audioUrl ? (
-        <audio controls src={audioUrl} className="w-full" />
-      ) : (
-        <p className="text-xs text-subtle">Sem áudio.</p>
-      )}
-
-      {r && (
-        <div className="flex flex-col gap-3 rounded-lg bg-panel p-4">
-          <p className="text-sm text-ink">{r.resumo}</p>
-          {r.acoes.length > 0 && (
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-wide text-subtle">
-                O que fazer
-              </p>
-              <ul className="mt-1 list-disc pl-5 text-sm text-ink">
-                {r.acoes.map((a, i) => (
-                  <li key={i}>{a}</li>
-                ))}
-              </ul>
-            </div>
-          )}
-          {r.remedios.length > 0 && (
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-wide text-subtle">
-                Remédios
-              </p>
-              <ul className="mt-1 flex flex-col gap-1 text-sm text-ink">
-                {r.remedios.map((m, i) => (
-                  <li key={i}>
-                    <span className="font-medium">{m.nome}</span>
-                    {m.dosagem && <span className="text-subtle"> · {m.dosagem}</span>}
-                    <span className="text-subtle"> · {MUDANCA[m.mudanca] ?? m.mudanca}</span>
-                    {m.detalhe && <span className="text-subtle"> · {m.detalhe}</span>}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-          {r.exames.length > 0 && (
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-wide text-subtle">
-                Exames pedidos
-              </p>
-              <ul className="mt-1 list-disc pl-5 text-sm text-ink">
-                {r.exames.map((x, i) => (
-                  <li key={i}>
-                    {x.nome}
-                    {x.motivo && <span className="text-subtle"> · {x.motivo}</span>}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-          {r.duvidas.length > 0 && (
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-wide text-subtle">
-                Ficou em aberto
-              </p>
-              <ul className="mt-1 list-disc pl-5 text-sm text-ink">
-                {r.duvidas.map((d, i) => (
-                  <li key={i}>{d}</li>
-                ))}
-              </ul>
-            </div>
-          )}
-          {r.retorno && <p className="text-sm text-ink">Retorno: {r.retorno}</p>}
-          <p className="text-xs text-subtle">
-            Resumo feito por IA a partir do texto abaixo. Confira com o que foi dito
-            na consulta antes de agir.
-          </p>
-        </div>
-      )}
-
-      <div className="flex flex-col gap-2">
-        <BarraDeAcoes>
-          <Acao
-            icone="lapis"
-            rotulo={aberto ? "Esconder o texto" : r ? "Ver ou editar o texto" : "Colar o texto e resumir"}
-            aberta={aberto}
-            onClick={() => setAberto(!aberto)}
-          />
-          <Acao icone="lixo" rotulo="Remover" perigo onClick={onRemover} />
-        </BarraDeAcoes>
-        {aberto && (
-          <>
-            <textarea
-              value={texto}
-              onChange={(e) => setTexto(e.target.value)}
-              rows={8}
-              placeholder="Cole aqui o que foi dito na consulta (transcrição ou anotações)."
-              className="w-full rounded-lg border border-line bg-card px-3 py-2 text-sm text-ink placeholder:text-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-            />
-            {erro && <p className="text-sm text-danger">{erro}</p>}
-            <Button
-              variant="primary"
-              onClick={gerar}
-              disabled={gerando || texto.trim().length < 40}
-              className="self-start"
-            >
-              {gerando ? "Gerando resumo..." : r ? "Gerar resumo de novo" : "Gerar resumo"}
-            </Button>
-            {gerando && <IACarregando rotulo="Gerando o resumo..." />}
-            <p className="text-xs text-subtle">
-              O texto é enviado à {NOME_PROVEDOR} para gerar o resumo.
-              {AVISO_PLANO_GRATIS}
-            </p>
-          </>
-        )}
-      </div>
-    </Card>
-  );
-}
+/** Quantas consultas anteriores aparecem antes de "Ver mais". */
+const PRIMEIRAS = 3;
 
 // Limite de arquivo do plano gratuito do Storage.
 const LIMITE_AUDIO = 50 * 1024 * 1024;
@@ -214,17 +21,6 @@ function agoraLocal() {
   return d.toISOString().slice(0, 16);
 }
 
-function dataLegivel(iso: string | null) {
-  if (!iso) return "Sem data";
-  return new Date(iso).toLocaleString("pt-BR", {
-    day: "2-digit",
-    month: "long",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-}
-
 function extensaoDe(tipo: string, nome?: string) {
   if (nome && nome.includes(".")) return nome.split(".").pop()!.toLowerCase();
   if (tipo.includes("mp4")) return "m4a";
@@ -233,7 +29,7 @@ function extensaoDe(tipo: string, nome?: string) {
   return "webm";
 }
 
-/** Quem cuida tem uma tela própria, com dois botões; a família vê o histórico completo. */
+/** Quem cuida tem uma tela própria, com dois botões; a família vê o que vem e o que já foi. */
 export default function ConsultasPage() {
   const membership = useRole();
   return membership?.role === "cuidador" ? <ConsultaCuidadora /> : <ConsultasFamilia />;
@@ -257,6 +53,9 @@ function ConsultasFamilia() {
   const [segundos, setSegundos] = useState(0);
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
+  // o formulário de uma consulta que já aconteceu só abre quando pedido
+  const [registrando, setRegistrando] = useState(false);
+  const [todas, setTodas] = useState(false);
 
   const gravador = useRef<MediaRecorder | null>(null);
   const pedacos = useRef<Blob[]>([]);
@@ -267,7 +66,6 @@ function ConsultasFamilia() {
       setCarregando(false);
       return;
     }
-    setCarregando(true);
     const { data: lista } = await supabase
       .from("consulta")
       .select(
@@ -395,6 +193,7 @@ function ConsultasFamilia() {
     setAudio(null);
     setAudioNome(undefined);
     setSalvando(false);
+    setRegistrando(false);
     await carregar();
   }
 
@@ -417,89 +216,104 @@ function ConsultasFamilia() {
 
   const mmss = `${String(Math.floor(segundos / 60)).padStart(2, "0")}:${String(segundos % 60).padStart(2, "0")}`;
 
+  if (registrando) {
+    return (
+      <div className="mx-auto flex max-w-2xl flex-col gap-4">
+        <h1 className="text-2xl font-semibold text-ink">Consultas</h1>
+        <Card className="flex flex-col gap-4">
+          <button
+            type="button"
+            // sair no meio de uma gravação perderia o áudio
+            disabled={gravando || salvando}
+            onClick={() => setRegistrando(false)}
+            className="-ml-2 inline-flex h-11 w-fit items-center gap-2 rounded-lg px-2 text-base font-medium text-ink hover:bg-panel disabled:opacity-50"
+          >
+            <span aria-hidden>←</span> Voltar
+          </button>
+          <h2 className="text-lg font-semibold text-ink">Registrar consulta que já foi</h2>
+          <form onSubmit={salvar} className="flex flex-col gap-3">
+            <div className="grid gap-3 sm:grid-cols-3">
+              <Field label="Data e hora">
+                <Input
+                  type="datetime-local"
+                  value={data}
+                  onChange={(e) => setData(e.target.value)}
+                  required
+                />
+              </Field>
+              <Field label="Médico">
+                <Input
+                  value={medico}
+                  onChange={(e) => setMedico(e.target.value)}
+                  placeholder="Nome"
+                />
+              </Field>
+              <Field label="Especialidade">
+                <Input
+                  value={especialidade}
+                  onChange={(e) => setEspecialidade(e.target.value)}
+                  placeholder="Ex: cardiologia"
+                />
+              </Field>
+            </div>
+
+            <div className="flex flex-col gap-2">
+              <p className="text-sm text-subtle">Áudio (opcional)</p>
+              <div className="flex flex-wrap items-center gap-2">
+                {!gravando ? (
+                  <Button type="button" onClick={iniciarGravacao}>
+                    Gravar agora
+                  </Button>
+                ) : (
+                  <Button type="button" variant="primary" onClick={pararGravacao}>
+                    Parar ({mmss})
+                  </Button>
+                )}
+                <span className="text-xs text-subtle">ou</span>
+                <input
+                  type="file"
+                  accept="audio/*"
+                  onChange={escolherArquivo}
+                  className="text-sm text-subtle file:mr-3 file:rounded-lg file:border file:border-line file:bg-panel file:px-3 file:py-2 file:text-sm file:text-ink"
+                />
+              </div>
+              {audio && !gravando && (
+                <p className="text-xs text-subtle">
+                  Áudio pronto: {audioNome ?? "gravação"} (
+                  {(audio.size / 1024 / 1024).toFixed(1)} MB).
+                </p>
+              )}
+            </div>
+
+            {erro && <p className="text-sm text-danger">{erro}</p>}
+            <Button variant="primary" type="submit" disabled={salvando || gravando}>
+              {salvando ? "Salvando..." : "Salvar consulta"}
+            </Button>
+          </form>
+        </Card>
+      </div>
+    );
+  }
+
+  const voltas = consultas.flatMap((c) => (c.retorno_em ? [{ consultaId: c.id, quem: quemAtendeu(c), dia: c.retorno_em }] : []));
+  const visiveis = todas ? consultas : consultas.slice(0, PRIMEIRAS);
+  const botao =
+    "flex min-h-12 items-center justify-center rounded-lg border border-line bg-card px-4 text-center text-sm font-medium text-ink hover:bg-panel";
+
   return (
     <div className="mx-auto flex max-w-2xl flex-col gap-6">
-      <div>
-        <h1 className="text-2xl font-semibold text-ink">Consultas</h1>
-        <p className="text-sm text-subtle">
-          Registre as consultas de {membership.idosoNome} e guarde o áudio para ouvir
-          depois.
-        </p>
-      </div>
+      <h1 className="text-2xl font-semibold text-ink">Consultas</h1>
 
-      {idosoId && <ConsultasParaMarcar idosoId={idosoId} />}
-
-      <Card className="flex flex-col gap-4">
-        <h2 className="text-sm font-medium text-ink">Nova consulta</h2>
-        <form onSubmit={salvar} className="flex flex-col gap-3">
-          <div className="grid gap-3 sm:grid-cols-3">
-            <Field label="Data e hora">
-              <Input
-                type="datetime-local"
-                value={data}
-                onChange={(e) => setData(e.target.value)}
-                required
-              />
-            </Field>
-            <Field label="Médico">
-              <Input
-                value={medico}
-                onChange={(e) => setMedico(e.target.value)}
-                placeholder="Nome"
-              />
-            </Field>
-            <Field label="Especialidade">
-              <Input
-                value={especialidade}
-                onChange={(e) => setEspecialidade(e.target.value)}
-                placeholder="Ex: cardiologia"
-              />
-            </Field>
-          </div>
-
-          <div className="flex flex-col gap-2">
-            <p className="text-sm text-subtle">Áudio (opcional)</p>
-            <div className="flex flex-wrap items-center gap-2">
-              {!gravando ? (
-                <Button type="button" onClick={iniciarGravacao}>
-                  Gravar agora
-                </Button>
-              ) : (
-                <Button type="button" variant="primary" onClick={pararGravacao}>
-                  Parar ({mmss})
-                </Button>
-              )}
-              <span className="text-xs text-subtle">ou</span>
-              <input
-                type="file"
-                accept="audio/*"
-                onChange={escolherArquivo}
-                className="text-sm text-subtle file:mr-3 file:rounded-lg file:border file:border-line file:bg-panel file:px-3 file:py-2 file:text-sm file:text-ink"
-              />
-            </div>
-            {audio && !gravando && (
-              <p className="text-xs text-subtle">
-                Áudio pronto: {audioNome ?? "gravação"} (
-                {(audio.size / 1024 / 1024).toFixed(1)} MB).
-              </p>
-            )}
-          </div>
-
-          {erro && <p className="text-sm text-danger">{erro}</p>}
-          <Button variant="primary" type="submit" disabled={salvando || gravando}>
-            {salvando ? "Salvando..." : "Salvar consulta"}
-          </Button>
-        </form>
-      </Card>
+      {idosoId && <ConsultaProxima idosoId={idosoId} voltas={voltas} />}
 
       <div className="flex flex-col gap-3">
-        <h2 className="text-sm font-medium text-ink">Consultas registradas</h2>
+        <h2 className="text-lg font-semibold text-ink">Anteriores</h2>
         {carregando && <p className="text-sm text-subtle">Carregando...</p>}
         {!carregando && consultas.length === 0 && (
           <p className="text-sm text-subtle">Nenhuma consulta ainda.</p>
         )}
-        {consultas.map((c) => (
-          <ConsultaItem
+        {visiveis.map((c) => (
+          <ConsultaAnterior
             key={c.id}
             c={c}
             audioUrl={audios[c.id]}
@@ -507,6 +321,26 @@ function ConsultasFamilia() {
             onAtualizar={carregar}
           />
         ))}
+        {consultas.length > PRIMEIRAS && (
+          <button type="button" onClick={() => setTodas((t) => !t)} className={botao}>
+            {todas ? "Mostrar menos" : `Ver mais ${consultas.length - PRIMEIRAS}`}
+          </button>
+        )}
+      </div>
+
+      <div className="flex flex-col gap-2">
+        <Link href="/consultas/marcar?novo=1" className={botao}>Anotar médico para marcar</Link>
+        <button
+          type="button"
+          onClick={() => {
+            setErro(null);
+            setData(agoraLocal());
+            setRegistrando(true);
+          }}
+          className={botao}
+        >
+          Registrar consulta que já foi
+        </button>
       </div>
     </div>
   );

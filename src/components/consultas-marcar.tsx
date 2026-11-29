@@ -28,7 +28,7 @@ const COR: Record<Tom, string> = { perigo: "text-danger", alerta: "text-warn", n
 const cartao = "flex flex-col gap-3 rounded-2xl border-2 border-line bg-card p-4";
 const voltar = "-ml-2 inline-flex h-11 w-fit items-center gap-2 rounded-lg px-2 text-base font-medium text-ink hover:bg-panel";
 
-function useConsultas(idosoId: string) {
+export function useConsultasParaMarcar(idosoId: string) {
   const [consultas, setConsultas] = useState<ConsultaMarcar[] | null>(null);
   const [eu, setEu] = useState("");
   const [falhou, setFalhou] = useState(false);
@@ -84,9 +84,9 @@ function Linha({ consulta, href }: { consulta: ConsultaMarcar; href: string }) {
   );
 }
 
-/** Dentro de "Consultas" e de "Vamos ao médico": o que está em aberto e o botão de anotar. */
+/** Em "Vamos ao médico" e em /consultas/marcar: o que está em aberto e o botão de anotar. */
 export function ConsultasParaMarcar({ idosoId }: { idosoId: string }) {
-  const { consultas, falhou } = useConsultas(idosoId);
+  const { consultas, falhou } = useConsultasParaMarcar(idosoId);
   const abertas = (consultas ?? []).filter((c) => c.status !== "feita");
   return (
     <section className="flex flex-col gap-2" aria-label="Consultas para marcar">
@@ -110,7 +110,7 @@ export function ConsultasParaMarcar({ idosoId }: { idosoId: string }) {
 export function TelaConsultaMarcar({ idosoId }: { idosoId: string }) {
   const busca = useSearchParams();
   const abrir = busca.get("abrir");
-  const { consultas, eu } = useConsultas(idosoId);
+  const { consultas, eu } = useConsultasParaMarcar(idosoId);
 
   if (busca.get("novo")) return <Anotar idosoId={idosoId} />;
   if (!consultas) return <p className="text-base text-subtle">Carregando...</p>;
@@ -123,7 +123,7 @@ export function TelaConsultaMarcar({ idosoId }: { idosoId: string }) {
       </div>
     );
   }
-  return <Detalhe key={escolhida.id} consulta={escolhida} eu={eu} />;
+  return <Detalhe key={escolhida.id} consulta={escolhida} eu={eu} jaMarcando={!!busca.get("marcar")} />;
 }
 
 function Anotar({ idosoId }: { idosoId: string }) {
@@ -201,9 +201,10 @@ function Anotar({ idosoId }: { idosoId: string }) {
   );
 }
 
-function Detalhe({ consulta: c, eu }: { consulta: ConsultaMarcar; eu: string }) {
+function Detalhe({ consulta: c, eu, jaMarcando }: { consulta: ConsultaMarcar; eu: string; jaMarcando: boolean }) {
   const admin = !!useRole()?.admin;
-  const [marcando, setMarcando] = useState(false);
+  // quem chegou por um botão como "Já marquei" cai direto na pergunta do dia
+  const [marcando, setMarcando] = useState(jaMarcando && c.status !== "feita");
   const [apagando, setApagando] = useState(false);
   const [ocupado, setOcupado] = useState(false);
   const [erro, setErro] = useState<string | null>(null);

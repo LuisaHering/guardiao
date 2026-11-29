@@ -7,7 +7,7 @@ export const ResumoConsultaSchema = z.object({
   resumo: z.string().describe("Resumo fiel da consulta em 3 a 6 frases."),
   acoes: z
     .array(z.string())
-    .describe("O que a familia ou o cuidador precisa fazer depois da consulta."),
+    .describe("O que a família ou o cuidador precisa fazer depois da consulta, fora o que já está em remedios, exames e retorno. Não repita esses itens aqui. Escreva com acentos."),
   remedios: z.array(
     z.object({
       nome: z.string(),
