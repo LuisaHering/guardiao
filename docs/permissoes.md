@@ -283,8 +283,14 @@ fechado. Ele não substitui uma ligação nem o 192.
 No Diário de quem cuida, os registros anteriores ficam recolhidos em "Ver o que já foi
 registrado". **Sintoma novo** (para quem cuida e para a família) segue o mesmo desenho: o que está sentindo, se está forte (cinco
 opções em palavras, guardadas como gravidade de 1 a 5) e há quanto tempo, com o lembrete do 192
-quando é forte. Diferente de "Doente" e "Com dor" no relato do dia, o sintoma anotado aqui **não
-gera aviso** para a família, e a tela final diz isso.
+quando é forte.
+
+**Um sintoma anotado avisa a família**: todos os familiares, menos quem anotou, em qualquer
+caminho (esta tela ou a conversa). Com força "Forte" ou "Muito forte" o aviso é urgente. A queixa
+do relato do dia continua com o próprio aviso, só ao administrador, sem um segundo. Remover o
+sintoma tira o aviso não lido. É um gatilho no banco, testado em
+`20261129150000_sintoma_avisa_a_familia.sql`. O aviso aparece quando a pessoa abre o aplicativo,
+sem notificação com o celular fechado.
 
 ## Foto do dia
 

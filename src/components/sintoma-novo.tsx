@@ -63,6 +63,7 @@ export function SintomaNovo({ idosoId, nome, onSalvo }: { idosoId: string; nome:
       setErro("Não consegui guardar. Confira a internet e tente de novo.");
       return;
     }
+    window.dispatchEvent(new Event("guardiao:alertas"));
     onSalvo();
     ir("pronto");
   }
@@ -79,7 +80,7 @@ export function SintomaNovo({ idosoId, nome, onSalvo }: { idosoId: string; nome:
       <div ref={topo} className={cartao} role="status">
         <p className="text-2xl font-semibold text-success">✓ Pronto, guardado</p>
         <p className="text-lg text-ink">
-          {quemCuida ? "A família vê quando abrir o aplicativo. Não é enviado um aviso." : "Não é enviado um aviso para os outros."}
+          {quemCuida ? "A família foi avisada." : "Os outros familiares recebem um aviso."} O aviso aparece quando abrirem o aplicativo.
         </p>
         {forte && <Urgencia />}
         <Link href="/painel" className="flex min-h-16 items-center justify-center rounded-lg bg-primary text-xl font-medium text-white">
@@ -197,6 +198,9 @@ export function SintomaNovo({ idosoId, nome, onSalvo }: { idosoId: string; nome:
           {linha("O que está sentindo", oque.trim())}
           {linha("Força", rotuloForca(forca))}
           {linha("Há quanto tempo", rotuloDuracao(duracao))}
+          <p className="text-base text-subtle">
+            Quando você salvar, {quemCuida ? "a família é avisada" : "os outros familiares são avisados"}.
+          </p>
           {erro && <p className="text-base text-danger" role="alert">{erro}</p>}
           <Button variant="primary" disabled={salvando} onClick={salvar} className="h-16 text-xl">
             {salvando ? "Salvando..." : "Salvar"}

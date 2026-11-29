@@ -5,7 +5,7 @@ import { createClient } from "@/lib/supabase/client";
 import { useRole } from "@/lib/role-context";
 import { Badge, Button, Card } from "@/components/ui";
 import { EVENTO_ALERTAS } from "@/components/sino-alertas";
-import { IrAoPedido, semConviteParaAbrir } from "@/components/ir-ao-pedido";
+import { IrAoAssunto, textoDoAlerta } from "@/components/ir-ao-assunto";
 
 type Linha = {
   id: string;
@@ -184,10 +184,8 @@ export default function AlertasPage() {
               </div>
               <Badge tone={sev.tom}>{sev.rotulo}</Badge>
             </div>
-            <p className="text-sm text-ink">
-              {a.referencia_tipo === "pedido_familia" ? semConviteParaAbrir(l.texto ?? "") : l.texto}
-            </p>
-            {a.referencia_tipo === "pedido_familia" && <IrAoPedido />}
+            <p className="text-sm text-ink">{textoDoAlerta(l.texto ?? "", a)}</p>
+            <IrAoAssunto alerta={a} />
             <div className="flex items-center justify-between gap-3">
               <p className="text-xs text-subtle">
                 {quando(a.gerado_em)} ·{" "}
