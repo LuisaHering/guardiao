@@ -71,7 +71,7 @@ export function PedidosFamilia({ idosoId }: { idosoId: string }) {
 
   const abertos = dados.pedidos.filter((p) => p.status === "aberto" || p.status === "assumido");
   const feitos = dados.pedidos.filter((p) => p.status === "feito");
-  const cartao = (p: PedidoFamilia) => <Cartao key={p.id} pedido={p} nomes={dados.nomes} eu={dados.eu} />;
+  const cartao = (p: PedidoFamilia) => <CartaoPedidoFamilia key={p.id} pedido={p} nomes={dados.nomes} eu={dados.eu} />;
 
   return (
     <div className="flex flex-col gap-3">
@@ -90,30 +90,18 @@ export function PedidosFamilia({ idosoId }: { idosoId: string }) {
   );
 }
 
-/** No painel da família: só o que está em aberto e é de outra pessoa. */
-export function PedidosNoPainel({ idosoId }: { idosoId: string }) {
-  const { dados } = useDados(idosoId);
-  const abertos = (dados?.pedidos ?? []).filter(
-    (p) => (p.status === "aberto" || p.status === "assumido") && p.autor_id !== dados?.eu,
-  );
-  if (!dados || abertos.length === 0) return null;
-  return (
-    <section className="flex flex-col gap-3">
-      <div className="flex items-center justify-between gap-2">
-        <h2 className="text-xs font-semibold uppercase tracking-wide text-subtle">Pedidos para a família</h2>
-        <Link href="/familia" className="text-xs text-primary hover:underline">Ver todos</Link>
-      </div>
-      {[...abertos]
-        .sort((a, b) => Number(b.urgente) - Number(a.urgente))
-        .slice(0, 3)
-        .map((p) => (
-          <Cartao key={p.id} pedido={p} nomes={dados.nomes} eu={dados.eu} />
-        ))}
-    </section>
-  );
-}
-
-function Cartao({ pedido: p, nomes, eu }: { pedido: PedidoFamilia; nomes: Record<string, string>; eu: string }) {
+export function CartaoPedidoFamilia({
+  pedido: p,
+  nomes,
+  eu,
+  semApagar,
+}: {
+  pedido: PedidoFamilia;
+  nomes: Record<string, string>;
+  eu: string;
+  /** no painel não se apaga: isso fica na página de pedidos */
+  semApagar?: boolean;
+}) {
   const [ocupado, setOcupado] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [apagando, setApagando] = useState(false);
@@ -182,7 +170,7 @@ function Cartao({ pedido: p, nomes, eu }: { pedido: PedidoFamilia; nomes: Record
         <Button disabled={ocupado} onClick={() => fazer("concluir")} className="h-12 text-base">Já foi resolvido</Button>
       )}
 
-      {(meu || admin) &&
+      {!semApagar && (meu || admin) &&
         (apagando ? (
           <div className="flex flex-col gap-2 rounded-xl border-2 border-danger/60 p-3">
             <p className="text-lg font-semibold text-ink">Apagar este pedido? Ele some para todos.</p>

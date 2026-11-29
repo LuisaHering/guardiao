@@ -46,6 +46,55 @@ function dataBr(iso: string | null) {
   return iso ? iso.split("-").reverse().join("/") : "";
 }
 
+/** Desligada de início: ligada, os registros vão para a IA sem ninguém tocar em nada. */
+function AtualizarSozinha({ idosoId }: { idosoId: string }) {
+  const [ligada, setLigada] = useState<boolean | null>(null);
+  const [salvando, setSalvando] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelado = false;
+    (async () => {
+      const { data } = await createClient().from("idoso").select("visao_auto").eq("id", idosoId).maybeSingle();
+      if (!cancelado) setLigada(!!data?.visao_auto);
+    })();
+    return () => {
+      cancelado = true;
+    };
+  }, [idosoId]);
+
+  async function mudar(valor: boolean) {
+    setSalvando(true);
+    setErro(null);
+    const { error } = await createClient().from("idoso").update({ visao_auto: valor }).eq("id", idosoId);
+    setSalvando(false);
+    if (error) setErro("Não consegui salvar. Confira a internet e tente de novo.");
+    else setLigada(valor);
+  }
+
+  if (ligada === null) return null;
+
+  return (
+    <Card className="flex flex-col gap-2">
+      <label className="flex cursor-pointer items-center gap-3">
+        <input
+          type="checkbox"
+          checked={ligada}
+          disabled={salvando}
+          onChange={(e) => mudar(e.target.checked)}
+          className="h-5 w-5 accent-[var(--color-primary)]"
+        />
+        <span className="text-sm font-medium text-ink">Atualizar sozinha, uma vez por dia</span>
+      </label>
+      <p className="text-xs text-subtle">
+        Ligada: na primeira vez do dia em que alguém da família abrir o painel, e só se houver registro novo, os
+        registros são enviados à {NOME_PROVEDOR} sem ninguém tocar em nada.{AVISO_PLANO_GRATIS}
+      </p>
+      {erro && <p className="text-sm text-danger" role="alert">{erro}</p>}
+    </Card>
+  );
+}
+
 export default function Visao360Page() {
   const supabase = createClient();
   const membership = useRole();
@@ -148,6 +197,8 @@ export default function Visao360Page() {
           quem tem razão.
         </p>
       </div>
+
+      {membership.admin && idosoId && <AtualizarSozinha idosoId={idosoId} />}
 
       <Card className="flex flex-wrap items-center gap-3">
         <Button variant="primary" onClick={gerar} disabled={gerando}>

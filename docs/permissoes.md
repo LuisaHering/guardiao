@@ -221,6 +221,30 @@ atrasada até ser respondida. "Não consegui" avisa o administrador.
 As regras do dia ficam em `src/lib/tarefas.ts`, com testes (`npm test`); as do banco são
 testadas na migração `20261125090000_tarefas.sql`.
 
+## Painel da família
+
+Para quem tem papel de familiar, o painel responde nesta ordem: **como a pessoa está hoje** (a foto
+mais recente da semana, com a data, o humor do dia, o resumo curto da visão 360 e três números:
+remédios de hoje, se o dia foi contado e o próximo exame), **o que precisa de você** (só aparece
+quando há algo) e **o que aconteceu** nos últimos 7 dias. Remédios da semana, exames fora da faixa,
+tarefas, pauta e perfil ficam em "Acompanhamento", recolhido. Cada informação aparece uma vez só.
+O painel da própria pessoa cuidada não mudou.
+
+As novidades são **frases montadas por regra**, sem IA (`src/lib/novidades.ts`, com testes). Em
+"Precisa de você", as revisões do administrador abrem o mesmo pop-up; pedidos para a família entram
+só quando esperam por quem está vendo; apagar um pedido fica na página de pedidos.
+
+### Visão 360 sozinha
+
+Vem **desligada**, e só o administrador liga, na própria visão 360, onde a tela avisa que os
+registros passam a ir para a IA sem ninguém tocar em nada. Ligada, a atualização acontece na
+primeira vez do dia em que alguém da família abre o painel, e só se houver registro novo desde a
+última. O banco dá essa vez **no máximo uma vez por dia**, mesmo com falha, para não gastar a cota
+da IA. Quem cuida não dispara nem liga. Testado em `20261129090000_visao_360_sozinha.sql`.
+
+**Limites:** não há agendamento: se ninguém da família abrir o aplicativo, o resumo fica com a data
+antiga, que aparece na tela. A visão 360 envia à IA o nome e os registros de saúde.
+
 ## Contar como foi o dia
 
 Na tela Hoje, o item abre o Diário. Quem cuida responde **uma pergunta por tela**, todas com

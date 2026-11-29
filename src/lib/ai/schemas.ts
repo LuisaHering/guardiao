@@ -116,6 +116,11 @@ export const InsightsSchema = z.object({
 export type InsightsGerados = z.infer<typeof InsightsSchema>;
 
 export const Visao360Schema = z.object({
+  destaque: z
+    .string()
+    .describe(
+      "Para o topo do painel da família: no máximo duas frases curtas, em linguagem simples, sobre o que há de mais recente nos registros (últimos 2 dias). Chame a pessoa pelo nome de preferência. Sem histórico antigo. Se não houver registro recente, diga que não há registro novo.",
+    ),
   resumo: z
     .string()
     .describe("Panorama atual da pessoa em 3 a 5 frases, só com o que os registros mostram."),

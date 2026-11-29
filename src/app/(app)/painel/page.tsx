@@ -5,6 +5,7 @@ import { getMembership } from "@/lib/data/membership";
 import { Dashboard } from "@/components/dashboard";
 import { PrimeirosPassos } from "@/components/primeiros-passos";
 import { HojeCuidadora } from "@/components/hoje-cuidadora";
+import { PainelFamilia } from "@/components/painel-familia";
 
 export default async function PainelPage() {
   const membership = await getMembership();
@@ -28,8 +29,10 @@ export default async function PainelPage() {
     return <HojeCuidadora primeiroNome={primeiro} />;
   }
 
+  const familiar = membership.role === "familiar";
+
   return (
-    <div className="mx-auto flex max-w-4xl flex-col gap-6">
+    <div className={`mx-auto flex flex-col gap-6 ${familiar ? "max-w-5xl" : "max-w-4xl"}`}>
       <div>
         <h1 className="text-2xl font-semibold text-ink">
           {primeiro ? `Olá, ${primeiro}!` : "Olá!"}
@@ -37,7 +40,7 @@ export default async function PainelPage() {
         <p className="text-sm text-subtle">
           {membership.role === "idoso"
             ? "Este é o seu espaço no Guardião."
-            : `Você está cuidando de ${membership.idosoNome}.`}
+            : `Hoje com ${membership.idosoNome}.`}
         </p>
       </div>
 
@@ -49,7 +52,7 @@ export default async function PainelPage() {
 
       <PrimeirosPassos />
 
-      <Dashboard />
+      {familiar ? <PainelFamilia /> : <Dashboard />}
     </div>
   );
 }

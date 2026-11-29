@@ -23,6 +23,16 @@ function lerAdiadas(): string[] {
   }
 }
 
+/** "Revisar", no painel: traz de volta o que foi deixado para depois. */
+export function reabrirRevisoes() {
+  try {
+    sessionStorage.removeItem(CHAVE_ADIADAS);
+  } catch {
+    // sem armazenamento: o adiamento já não foi guardado
+  }
+  window.dispatchEvent(new Event(EVENTO_REMEDIOS));
+}
+
 /** Uma revisão adiada volta a aparecer se mudar de novo. */
 const assinatura = (r: Revisao) => `${r.chave}|${r.tipo}|${r.mudancas.join("|")}`;
 
