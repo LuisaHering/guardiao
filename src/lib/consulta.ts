@@ -54,6 +54,15 @@ export async function criarConsulta(
   return data as ConsultaDoDia;
 }
 
+/** A extensão do arquivo de áudio, pelo nome escolhido ou pelo tipo gravado. */
+export function extensaoDoAudio(tipo: string, nome?: string) {
+  if (nome && nome.includes(".")) return nome.split(".").pop()!.toLowerCase();
+  if (tipo.includes("mp4")) return "m4a";
+  if (tipo.includes("ogg")) return "ogg";
+  if (tipo.includes("mpeg")) return "mp3";
+  return "webm";
+}
+
 /**
  * Guarda um áudio na consulta de hoje. Se ela já tem um áudio, a nova parte vira outro
  * registro com o mesmo médico: nenhuma gravação é sobrescrita.
@@ -65,8 +74,7 @@ export async function guardarAudio(
   forcarNova: boolean,
 ): Promise<void> {
   const tipo = audio.type || "audio/webm";
-  const ext = tipo.includes("mp4") ? "m4a" : tipo.includes("ogg") ? "ogg" : tipo.includes("mpeg") ? "mp3" : "webm";
-  const caminho = `${idosoId}/${crypto.randomUUID()}.${ext}`;
+  const caminho = `${idosoId}/${crypto.randomUUID()}.${extensaoDoAudio(tipo)}`;
   const envio = await supabase.storage.from("consultas").upload(caminho, audio, { upsert: false, contentType: tipo });
   if (envio.error) throw new Error(envio.error.message);
 

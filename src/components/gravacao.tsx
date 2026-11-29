@@ -1,20 +1,27 @@
 "use client";
 
-// Gravação da consulta, protegida. Fica na moldura do app (não na tela), então trocar de
-// tela não perde o áudio. Proteções:
+// Gravação da consulta, protegida, a única do aplicativo (quem cuida e família). Fica na
+// moldura do app (não na tela), então trocar de tela não perde o áudio. Muda só o destino:
+// o de quem cuida vai direto para a consulta de hoje; o da família espera o formulário ser
+// salvo, porque lá se escolhe o dia e o médico. Proteções:
 //  * mantém a tela acesa (quando o navegador permite);
 //  * aviso em letra grande para não fechar nem bloquear o celular;
 //  * avisa se a gravação for interrompida, e guarda o que foi gravado até ali.
 // Nenhuma delas garante que o navegador não pare de gravar: elas reduzem o risco e avisam.
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { useRole } from "@/lib/role-context";
 import { Button } from "@/components/ui";
 import { EVENTO_CONSULTA, guardarAudio } from "@/lib/consulta";
 import { horaBR } from "@/lib/medicacao";
 
-type Estado = "parado" | "gravando" | "guardando" | "falhou";
+/** esperando = o áudio da família está pronto e falta salvar o formulário */
+type Estado = "parado" | "gravando" | "guardando" | "falhou" | "esperando";
+
+/** O que a família já preencheu, para não se perder ao trocar de tela. */
+export type RascunhoDeConsulta = { data: string; medico: string; especialidade: string };
 
 type Gravacao = {
   estado: Estado;
@@ -22,6 +29,19 @@ type Gravacao = {
   /** devolve a mensagem de erro, ou null se começou */
   iniciar: (forcarNova?: boolean) => Promise<string | null>;
   parar: () => void;
+  // ---- gravação que vai para o formulário da família
+  paraFormulario: boolean;
+  iniciarParaFormulario: () => Promise<string | null>;
+  audioDoFormulario: Blob | null;
+  /** o áudio já foi salvo com a consulta, ou foi deixado de lado */
+  soltarAudioDoFormulario: () => void;
+  lerRascunho: () => RascunhoDeConsulta | null;
+  guardarRascunho: (r: RascunhoDeConsulta | null) => void;
+  /** alguém tocou em "Abrir a consulta" na faixa da gravação */
+  formularioPedido: boolean;
+  pedirFormulario: (pedir: boolean) => void;
+  /** o formulário está aberto: ele mesmo mostra o áudio, e a faixa não repete */
+  formularioNaTela: (aberto: boolean) => void;
 };
 
 const Contexto = createContext<Gravacao | null>(null);
@@ -48,6 +68,13 @@ export function GravacaoProvider({ children }: { children: React.ReactNode }) {
   const [interrompida, setInterrompida] = useState<string | null>(null);
   const [guardada, setGuardada] = useState(false);
   const [baixar, setBaixar] = useState<string | null>(null);
+  const [paraFormulario, setParaFormulario] = useState(false);
+  const [audioDoFormulario, setAudioDoFormulario] = useState<Blob | null>(null);
+  const [formularioPedido, setFormularioPedido] = useState(false);
+  const [naTela, setNaTela] = useState(false);
+  const router = useRouter();
+  const rascunho = useRef<RascunhoDeConsulta | null>(null);
+  const esperando = useRef(false);
 
   const gravador = useRef<MediaRecorder | null>(null);
   const pedacos = useRef<Blob[]>([]);
@@ -116,9 +143,11 @@ export function GravacaoProvider({ children }: { children: React.ReactNode }) {
     else setInterrompida(motivoInterrupcao.current);
   }, []);
 
-  const iniciar = useCallback(
-    async (forcarNova = false) => {
+  const comecar = useCallback(
+    async (destinoFormulario: boolean, forcarNova: boolean) => {
       if (pendente.current) return "Há uma gravação que ainda não foi guardada. Resolva essa primeiro.";
+      // no formulário, gravar de novo troca o áudio; fora dele, não se apaga o que está esperando
+      if (esperando.current && !destinoFormulario) return "Há uma gravação que ainda não foi salva. Salve ou descarte essa primeiro.";
       if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
         return "Este navegador não grava áudio.";
       }
@@ -135,6 +164,9 @@ export function GravacaoProvider({ children }: { children: React.ReactNode }) {
       setInterrompida(null);
       setAlerta(null);
       setGuardada(false);
+      setParaFormulario(destinoFormulario);
+      esperando.current = false;
+      setAudioDoFormulario(null);
 
       g.ondataavailable = (e) => {
         if (e.data.size > 0) {
@@ -150,11 +182,15 @@ export function GravacaoProvider({ children }: { children: React.ReactNode }) {
         if (!paradaPedida.current) {
           setInterrompida(motivoInterrupcao.current ?? `A gravação parou sozinha (às ${horaBR()})`);
         }
-        if (audio.size > 0) {
+        if (audio.size === 0) {
+          setEstado("parado");
+        } else if (destinoFormulario) {
+          esperando.current = true;
+          setAudioDoFormulario(audio);
+          setEstado("esperando");
+        } else {
           pendente.current = { audio, forcarNova };
           enviar();
-        } else {
-          setEstado("parado");
         }
       };
       for (const faixa of stream.getAudioTracks()) {
@@ -173,13 +209,31 @@ export function GravacaoProvider({ children }: { children: React.ReactNode }) {
       relogio.current = window.setInterval(() => {
         setSegundos((s) => s + 1);
         if (Date.now() - ultimoPedaco.current > SILENCIO_DO_GRAVADOR_MS) {
-          setAlerta("A gravação parece ter parado. Toque em Parar e guardar, e comece outra.");
+          setAlerta("A gravação parece ter parado. Toque em Parar e comece outra.");
         }
       }, 1000);
       return null;
     },
     [acenderTela, enviar, interromper, soltar],
   );
+
+  const iniciar = useCallback((forcarNova = false) => comecar(false, forcarNova), [comecar]);
+  const iniciarParaFormulario = useCallback(() => comecar(true, false), [comecar]);
+
+  const soltarAudioDoFormulario = useCallback(() => {
+    if (!esperando.current) return;
+    esperando.current = false;
+    setAudioDoFormulario(null);
+    setInterrompida(null);
+    setEstado("parado");
+  }, []);
+  const lerRascunho = useCallback(() => rascunho.current, []);
+  const guardarRascunho = useCallback((r: RascunhoDeConsulta | null) => {
+    rascunho.current = r;
+  }, []);
+
+  const faixaEsperando = estado === "esperando" && !naTela;
+  const visivel = (estado !== "parado" && estado !== "esperando") || faixaEsperando || !!interrompida || guardada;
 
   // Saiu da tela, bloqueou o celular ou trocou de aplicativo: é quando a gravação costuma parar.
   useEffect(() => {
@@ -214,9 +268,34 @@ export function GravacaoProvider({ children }: { children: React.ReactNode }) {
   }, [estado]);
 
   return (
-    <Contexto.Provider value={{ estado, segundos, iniciar, parar }}>
-      {(estado !== "parado" || interrompida || guardada) && (
+    <Contexto.Provider
+      value={{
+        estado,
+        segundos,
+        iniciar,
+        parar,
+        paraFormulario,
+        iniciarParaFormulario,
+        audioDoFormulario,
+        soltarAudioDoFormulario,
+        lerRascunho,
+        guardarRascunho,
+        formularioPedido,
+        pedirFormulario: setFormularioPedido,
+        formularioNaTela: setNaTela,
+      }}
+    >
+      {visivel && (
         <PainelGravacao
+          faixaEsperando={faixaEsperando}
+          paraFormulario={paraFormulario}
+          onAbrir={() => {
+            setFormularioPedido(true);
+            router.push("/consultas");
+          }}
+          onDescartar={() => {
+            if (window.confirm("Descartar o áudio gravado? Não dá para recuperar.")) soltarAudioDoFormulario();
+          }}
           estado={estado}
           segundos={segundos}
           telaAcesa={telaAcesa}
@@ -238,6 +317,10 @@ export function GravacaoProvider({ children }: { children: React.ReactNode }) {
 }
 
 function PainelGravacao(p: {
+  faixaEsperando: boolean;
+  paraFormulario: boolean;
+  onAbrir: () => void;
+  onDescartar: () => void;
   estado: Estado;
   segundos: number;
   telaAcesa: boolean;
@@ -267,7 +350,7 @@ function PainelGravacao(p: {
             <p className="rounded-lg bg-warn/15 p-2 text-center text-base font-medium text-warn" role="alert">{p.alerta}</p>
           )}
           <button type="button" onClick={p.onParar} className="min-h-14 rounded-xl bg-danger text-lg font-bold text-white">
-            Parar e guardar
+            {p.paraFormulario ? "Parar" : "Parar e guardar"}
           </button>
         </>
       )}
@@ -298,7 +381,17 @@ function PainelGravacao(p: {
 
       {p.estado === "parado" && p.guardada && <p className="text-center text-lg font-semibold text-success">✓ Áudio guardado</p>}
 
-      {p.estado === "parado" && (p.interrompida || p.guardada) && (
+      {p.faixaEsperando && (
+        <div className="flex flex-col gap-2">
+          <p className="text-center text-lg font-semibold text-ink">Áudio gravado. Falta salvar a consulta.</p>
+          <Button variant="primary" onClick={p.onAbrir} className="h-12 text-base">Abrir a consulta</Button>
+          <button type="button" onClick={p.onDescartar} className="min-h-11 self-center px-3 text-sm text-subtle underline underline-offset-4 hover:text-danger">
+            Descartar o áudio
+          </button>
+        </div>
+      )}
+
+      {((p.estado === "parado" && (p.interrompida || p.guardada)) || (p.estado === "esperando" && p.interrompida)) && (
         <Button onClick={p.onEntendi} className="h-12 text-base">{p.interrompida ? "Entendi" : "Fechar"}</Button>
       )}
     </div>

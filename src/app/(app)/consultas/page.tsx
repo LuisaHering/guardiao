@@ -1,33 +1,17 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { useRole } from "@/lib/role-context";
-import { Button, Card, Field, Input } from "@/components/ui";
 import { ConsultaCuidadora } from "@/components/consulta-cuidadora";
+import { useGravacao } from "@/components/gravacao";
+import { RegistrarConsulta } from "@/components/registrar-consulta";
 import { ConsultaProxima } from "@/components/consulta-proxima";
 import { ConsultaAnterior, quemAtendeu, type Consulta } from "@/components/consulta-anterior";
 
 /** Quantas consultas anteriores aparecem antes de "Ver mais". */
 const PRIMEIRAS = 3;
-
-// Limite de arquivo do plano gratuito do Storage.
-const LIMITE_AUDIO = 50 * 1024 * 1024;
-
-function agoraLocal() {
-  const d = new Date();
-  d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
-  return d.toISOString().slice(0, 16);
-}
-
-function extensaoDe(tipo: string, nome?: string) {
-  if (nome && nome.includes(".")) return nome.split(".").pop()!.toLowerCase();
-  if (tipo.includes("mp4")) return "m4a";
-  if (tipo.includes("ogg")) return "ogg";
-  if (tipo.includes("mpeg")) return "mp3";
-  return "webm";
-}
 
 /** Quem cuida tem uma tela própria, com dois botões; a família vê o que vem e o que já foi. */
 export default function ConsultasPage() {
@@ -44,22 +28,11 @@ function ConsultasFamilia() {
   const [consultas, setConsultas] = useState<Consulta[]>([]);
   const [audios, setAudios] = useState<Record<string, string>>({});
 
-  const [data, setData] = useState(agoraLocal());
-  const [medico, setMedico] = useState("");
-  const [especialidade, setEspecialidade] = useState("");
-  const [audio, setAudio] = useState<Blob | null>(null);
-  const [audioNome, setAudioNome] = useState<string | undefined>();
-  const [gravando, setGravando] = useState(false);
-  const [segundos, setSegundos] = useState(0);
-  const [salvando, setSalvando] = useState(false);
-  const [erro, setErro] = useState<string | null>(null);
-  // o formulário de uma consulta que já aconteceu só abre quando pedido
-  const [registrando, setRegistrando] = useState(false);
   const [todas, setTodas] = useState(false);
-
-  const gravador = useRef<MediaRecorder | null>(null);
-  const pedacos = useRef<Blob[]>([]);
-  const relogio = useRef<ReturnType<typeof setInterval> | null>(null);
+  // o formulário de uma consulta que já aconteceu só abre quando pedido (ou quando há uma
+  // gravação dele em andamento ao voltar para esta tela)
+  const gravacao = useGravacao();
+  const [registrando, setRegistrando] = useState(() => gravacao.paraFormulario && gravacao.estado !== "parado");
 
   const carregar = useCallback(async () => {
     if (!idosoId) {
@@ -97,106 +70,6 @@ function ConsultasFamilia() {
     carregar();
   }, [carregar]);
 
-  useEffect(
-    () => () => {
-      if (relogio.current) clearInterval(relogio.current);
-      gravador.current?.stream.getTracks().forEach((t) => t.stop());
-    },
-    [],
-  );
-
-  async function iniciarGravacao() {
-    setErro(null);
-    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
-      setErro("Este navegador não grava áudio. Envie um arquivo de áudio no lugar.");
-      return;
-    }
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const rec = new MediaRecorder(stream);
-      pedacos.current = [];
-      rec.ondataavailable = (e) => {
-        if (e.data.size > 0) pedacos.current.push(e.data);
-      };
-      rec.onstop = () => {
-        const blob = new Blob(pedacos.current, { type: rec.mimeType || "audio/webm" });
-        setAudio(blob);
-        setAudioNome(undefined);
-        stream.getTracks().forEach((t) => t.stop());
-      };
-      rec.start();
-      gravador.current = rec;
-      setSegundos(0);
-      setGravando(true);
-      relogio.current = setInterval(() => setSegundos((s) => s + 1), 1000);
-    } catch {
-      setErro("Não consegui acessar o microfone. Libere a permissão no navegador.");
-    }
-  }
-
-  function pararGravacao() {
-    gravador.current?.stop();
-    if (relogio.current) clearInterval(relogio.current);
-    setGravando(false);
-  }
-
-  function escolherArquivo(e: React.ChangeEvent<HTMLInputElement>) {
-    const f = e.target.files?.[0];
-    if (!f) return;
-    setAudio(f);
-    setAudioNome(f.name);
-  }
-
-  async function salvar(e: React.FormEvent) {
-    e.preventDefault();
-    if (!idosoId) return;
-    setErro(null);
-    if (audio && audio.size > LIMITE_AUDIO) {
-      setErro("O áudio passa de 50 MB. Grave em partes ou comprima o arquivo.");
-      return;
-    }
-    setSalvando(true);
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-
-    let caminho: string | null = null;
-    if (audio) {
-      caminho = `${idosoId}/${crypto.randomUUID()}.${extensaoDe(audio.type, audioNome)}`;
-      const { error: upErro } = await supabase.storage
-        .from("consultas")
-        .upload(caminho, audio, { upsert: false, contentType: audio.type || undefined });
-      if (upErro) {
-        setErro(`Não consegui subir o áudio: ${upErro.message}`);
-        setSalvando(false);
-        return;
-      }
-    }
-
-    const { error } = await supabase.from("consulta").insert({
-      idoso_id: idosoId,
-      autor_id: user!.id,
-      data: new Date(data).toISOString(),
-      medico: medico.trim() || null,
-      especialidade: especialidade.trim() || null,
-      audio_url: caminho,
-      status_processamento: "pendente",
-    });
-    if (error) {
-      setErro(error.message);
-      setSalvando(false);
-      return;
-    }
-    setMedico("");
-    setEspecialidade("");
-    setData(agoraLocal());
-    setAudio(null);
-    setAudioNome(undefined);
-    setSalvando(false);
-    setRegistrando(false);
-    await carregar();
-  }
-
   async function remover(id: string) {
     if (!window.confirm("Remover esta consulta? Ela sai da lista, com o áudio e o resumo.")) return;
     await supabase
@@ -214,83 +87,18 @@ function ConsultasFamilia() {
     );
   }
 
-  const mmss = `${String(Math.floor(segundos / 60)).padStart(2, "0")}:${String(segundos % 60).padStart(2, "0")}`;
-
-  if (registrando) {
+  if (idosoId && (registrando || gravacao.formularioPedido)) {
     return (
       <div className="mx-auto flex max-w-2xl flex-col gap-4">
         <h1 className="text-2xl font-semibold text-ink">Consultas</h1>
-        <Card className="flex flex-col gap-4">
-          <button
-            type="button"
-            // sair no meio de uma gravação perderia o áudio
-            disabled={gravando || salvando}
-            onClick={() => setRegistrando(false)}
-            className="-ml-2 inline-flex h-11 w-fit items-center gap-2 rounded-lg px-2 text-base font-medium text-ink hover:bg-panel disabled:opacity-50"
-          >
-            <span aria-hidden>←</span> Voltar
-          </button>
-          <h2 className="text-lg font-semibold text-ink">Registrar consulta que já foi</h2>
-          <form onSubmit={salvar} className="flex flex-col gap-3">
-            <div className="grid gap-3 sm:grid-cols-3">
-              <Field label="Data e hora">
-                <Input
-                  type="datetime-local"
-                  value={data}
-                  onChange={(e) => setData(e.target.value)}
-                  required
-                />
-              </Field>
-              <Field label="Médico">
-                <Input
-                  value={medico}
-                  onChange={(e) => setMedico(e.target.value)}
-                  placeholder="Nome"
-                />
-              </Field>
-              <Field label="Especialidade">
-                <Input
-                  value={especialidade}
-                  onChange={(e) => setEspecialidade(e.target.value)}
-                  placeholder="Ex: cardiologia"
-                />
-              </Field>
-            </div>
-
-            <div className="flex flex-col gap-2">
-              <p className="text-sm text-subtle">Áudio (opcional)</p>
-              <div className="flex flex-wrap items-center gap-2">
-                {!gravando ? (
-                  <Button type="button" onClick={iniciarGravacao}>
-                    Gravar agora
-                  </Button>
-                ) : (
-                  <Button type="button" variant="primary" onClick={pararGravacao}>
-                    Parar ({mmss})
-                  </Button>
-                )}
-                <span className="text-xs text-subtle">ou</span>
-                <input
-                  type="file"
-                  accept="audio/*"
-                  onChange={escolherArquivo}
-                  className="text-sm text-subtle file:mr-3 file:rounded-lg file:border file:border-line file:bg-panel file:px-3 file:py-2 file:text-sm file:text-ink"
-                />
-              </div>
-              {audio && !gravando && (
-                <p className="text-xs text-subtle">
-                  Áudio pronto: {audioNome ?? "gravação"} (
-                  {(audio.size / 1024 / 1024).toFixed(1)} MB).
-                </p>
-              )}
-            </div>
-
-            {erro && <p className="text-sm text-danger">{erro}</p>}
-            <Button variant="primary" type="submit" disabled={salvando || gravando}>
-              {salvando ? "Salvando..." : "Salvar consulta"}
-            </Button>
-          </form>
-        </Card>
+        <RegistrarConsulta
+          idosoId={idosoId}
+          onSalva={carregar}
+          onFechar={() => {
+            setRegistrando(false);
+            gravacao.pedirFormulario(false);
+          }}
+        />
       </div>
     );
   }
@@ -330,15 +138,7 @@ function ConsultasFamilia() {
 
       <div className="flex flex-col gap-2">
         <Link href="/consultas/marcar?novo=1" className={botao}>Anotar médico para marcar</Link>
-        <button
-          type="button"
-          onClick={() => {
-            setErro(null);
-            setData(agoraLocal());
-            setRegistrando(true);
-          }}
-          className={botao}
-        >
+        <button type="button" onClick={() => setRegistrando(true)} className={botao}>
           Registrar consulta que já foi
         </button>
       </div>

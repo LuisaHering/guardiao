@@ -159,6 +159,12 @@ dentro do aplicativo. **Limite:** nenhuma dessas proteções impede o navegador 
 parar de gravar; elas reduzem o risco e avisam. Recarregar ou fechar a página perde o áudio que
 ainda não foi guardado.
 
+**Há um gravador só** (`components/gravacao.tsx`), para quem cuida e para a família: mantém a tela
+acesa quando o navegador permite, avisa se a gravação for interrompida e continua ao trocar de tela.
+Muda o destino: o áudio de quem cuida vai direto para a consulta de hoje; o da família espera o
+formulário "Registrar consulta que já foi" ser salvo, e uma faixa no alto leva de volta a ele ou
+permite descartar. Recarregar ou fechar a página pede confirmação enquanto houver áudio não salvo.
+
 ## Remédios: agenda e confirmação
 
 Cada remédio tem frequência (todo dia, dias da semana, a cada tantos dias, todo mês ou a cada
