@@ -164,7 +164,7 @@ export function DocumentosCuidadora({ idosoId, nome }: { idosoId: string; nome: 
         <DocumentosParaLevar idosoId={idosoId} />
       </section>
       <section className="flex flex-col gap-2">
-        <h2 className="text-lg font-semibold text-ink">Enviar foto de um papel</h2>
+        <h2 className="text-lg font-semibold text-ink">Foto de um papel</h2>
         <EnviarFoto idosoId={idosoId} onEnviado={() => setVersao((v) => v + 1)} />
       </section>
       <MeusEnvios idosoId={idosoId} versao={versao} />

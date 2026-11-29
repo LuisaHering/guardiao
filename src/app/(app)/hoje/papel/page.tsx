@@ -6,7 +6,7 @@ import { useRole } from "@/lib/role-context";
 import { EnviarFoto } from "@/components/papeis";
 import { MeusEnvios } from "@/components/meus-envios";
 
-/** Atalho da tela Hoje: receita, pedido de exame ou resultado de exame. */
+/** Atalho da tela Hoje e de "Vamos ao médico": as mesmas opções que há em Documentos. */
 export default function PapelNovoPage() {
   const membership = useRole();
   const [versao, setVersao] = useState(0);
@@ -17,12 +17,8 @@ export default function PapelNovoPage() {
       <Link href="/painel" className="inline-flex h-11 w-fit items-center gap-2 rounded-lg border border-line bg-card px-4 text-base font-medium text-ink hover:bg-panel">
         <span aria-hidden>←</span> Voltar
       </Link>
-      <h1 className="text-2xl font-semibold text-ink">Exame ou receita nova</h1>
-      <EnviarFoto
-        idosoId={membership.idosoId}
-        tipos={["receita", "pedido_exame", "resultado_exame"]}
-        onEnviado={() => setVersao((v) => v + 1)}
-      />
+      <h1 className="text-2xl font-semibold text-ink">Foto de um papel</h1>
+      <EnviarFoto idosoId={membership.idosoId} onEnviado={() => setVersao((v) => v + 1)} />
       <MeusEnvios idosoId={membership.idosoId} versao={versao} />
     </div>
   );

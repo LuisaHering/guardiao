@@ -295,8 +295,9 @@ regras de quem vê são as do diário: os membros do vínculo.
   a mesma de novo.
 - "Remover" no diário esconde a foto no aplicativo; o arquivo não é apagado do armazenamento.
 
-Em "Quando precisar", o atalho "Exame ou receita nova" leva ao envio da foto de uma receita ou de um
-pedido de exame, o mesmo envio descrito em Documentos.
+Em "Quando precisar", o atalho "Foto de um papel" abre o mesmo envio de Documentos, com as mesmas
+opções (receita, pedido de exame, resultado de exame, atestado ou outro papel). "Vamos ao médico"
+leva à mesma tela.
 
 ## Receita e pedido de exame lidos da foto
 
