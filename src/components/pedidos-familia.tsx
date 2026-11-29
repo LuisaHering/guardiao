@@ -22,6 +22,7 @@ import {
   type TipoAtalho,
 } from "@/lib/pedidos-familia";
 import { cn } from "@/lib/cn";
+import { Acao, BarraDeAcoes } from "@/components/barra-de-acoes";
 
 const grande = "flex min-h-[64px] w-full flex-col items-center justify-center rounded-2xl border-2 border-line bg-card px-4 py-2 text-lg font-semibold text-ink hover:bg-panel disabled:opacity-50";
 
@@ -166,44 +167,41 @@ export function CartaoPedidoFamilia({
       {aberto && !meu && !comigo && p.status === "assumido" && paraMim && (
         <p className="text-sm text-subtle">Não precisa fazer nada.</p>
       )}
-      {aberto && meu && p.tipo !== "conferir_exame" && (
-        <Button disabled={ocupado} onClick={() => fazer("concluir")} className="h-12 text-base">Já foi resolvido</Button>
+      {!apagando && (
+        <BarraDeAcoes>
+          {aberto && meu && p.tipo !== "conferir_exame" && (
+            <Acao icone="feito" rotulo="Já foi resolvido" disabled={ocupado} onClick={() => fazer("concluir")} />
+          )}
+          {!semApagar && (meu || admin) && (
+            <Acao icone="lixo" rotulo="Apagar pedido" perigo disabled={ocupado} onClick={() => setApagando(true)} />
+          )}
+        </BarraDeAcoes>
       )}
 
-      {!semApagar && (meu || admin) &&
-        (apagando ? (
-          <div className="flex flex-col gap-2 rounded-xl border-2 border-danger/60 p-3">
-            <p className="text-lg font-semibold text-ink">Apagar este pedido? Ele some para todos.</p>
-            {p.status === "assumido" && !comigo && (
-              <p className="text-base text-ink">
-                {nomes[p.assumido_por ?? ""] || "Alguém"} disse que vai resolver e não recebe aviso. Se precisar, ligue.
-              </p>
-            )}
-            <Button variant="primary" disabled={ocupado} onClick={() => setApagando(false)} className="h-14 text-lg">
-              Não, deixar como está
-            </Button>
-            <Button
-              disabled={ocupado}
-              onClick={async () => {
-                setOcupado(true);
-                setErro(await apagarPedido(createClient(), p.id));
-                setOcupado(false);
-              }}
-              className="h-12 border-danger! text-base text-danger!"
-            >
-              Sim, apagar
-            </Button>
-          </div>
-        ) : (
-          <button
-            type="button"
+      {apagando && (
+        <div className="flex flex-col gap-2 rounded-xl border-2 border-danger/60 p-3">
+          <p className="text-lg font-semibold text-ink">Apagar este pedido? Ele some para todos.</p>
+          {p.status === "assumido" && !comigo && (
+            <p className="text-base text-ink">
+              {nomes[p.assumido_por ?? ""] || "Alguém"} disse que vai resolver e não recebe aviso. Se precisar, ligue.
+            </p>
+          )}
+          <Button variant="primary" disabled={ocupado} onClick={() => setApagando(false)} className="h-14 text-lg">
+            Não, deixar como está
+          </Button>
+          <Button
             disabled={ocupado}
-            onClick={() => setApagando(true)}
-            className="self-center py-1 text-base text-subtle underline underline-offset-4 hover:text-danger disabled:opacity-50"
+            onClick={async () => {
+              setOcupado(true);
+              setErro(await apagarPedido(createClient(), p.id));
+              setOcupado(false);
+            }}
+            className="h-12 border-danger! text-base text-danger!"
           >
-            Apagar pedido
-          </button>
-        ))}
+            Sim, apagar
+          </Button>
+        </div>
+      )}
     </article>
   );
 }

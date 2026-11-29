@@ -9,6 +9,7 @@ import { createClient } from "@/lib/supabase/client";
 import { useRole } from "@/lib/role-context";
 import { Button } from "@/components/ui";
 import { ApagarEnvio } from "@/components/apagar-envio";
+import { Acao, AcaoLink, BarraDeAcoes, CELULA, Icone, LINHA_INTEIRA, segmento } from "@/components/barra-de-acoes";
 import { abrirArquivo } from "@/lib/documentos";
 import { EVENTO_PEDIDOS } from "@/lib/pedidos-exame";
 import { EVENTO_ENVIOS } from "@/lib/apagar";
@@ -147,12 +148,14 @@ export function ResultadosExame({ idosoId }: { idosoId: string }) {
 
   return (
     <section className="flex flex-col" aria-label="Resultados">
-      <div className="flex items-baseline justify-between gap-2 pb-1 pt-2">
-        <h2 className="text-lg font-semibold text-ink">Resultados</h2>
-        {!!exames?.length && (
-          <Link href="/tendencias" className="py-1 text-base text-primary underline underline-offset-4">Tendências</Link>
-        )}
-      </div>
+      <h2 className="pb-2 pt-2 text-lg font-semibold text-ink">Resultados</h2>
+      {!!exames?.length && (
+        <Link href="/tendencias" className="mb-2 flex min-h-14 items-center gap-3 rounded-xl bg-panel px-3 text-base font-medium text-ink hover:opacity-90">
+          <Icone nome="grafico" />
+          <span className="flex-1">Ver como os valores mudaram</span>
+          <Icone nome="seta" tamanho={20} />
+        </Link>
+      )}
       {erro && <p className="text-base text-danger" role="alert">{erro}</p>}
       {!exames && <p className="text-base text-subtle">Carregando...</p>}
       {exames && !erro && exames.length === 0 && <p className="text-base text-subtle">Nenhum resultado conferido ainda.</p>}
@@ -184,30 +187,22 @@ export function ResultadosExame({ idosoId }: { idosoId: string }) {
             {esteAberto && (
               <div className="flex flex-col gap-3 pb-4">
                 <ListaDeValores valores={e.exame_resultado} />
-                <div className="flex flex-wrap items-center gap-x-6 gap-y-1">
+                <BarraDeAcoes>
                   {e.arquivo_url && (
-                    <button
-                      type="button"
+                    <Acao
+                      icone="arquivo"
+                      rotulo="Ver laudo"
                       onClick={async () => setErro(await abrirArquivo(createClient(), "exames", e.arquivo_url as string))}
-                      className="py-2 text-base font-medium text-primary underline underline-offset-4"
-                    >
-                      Ver o laudo
-                    </button>
+                    />
                   )}
-                  {admin && (
-                    <Link href={`/revisar?exame=${e.id}`} className="py-2 text-base font-medium text-primary underline underline-offset-4">
-                      Corrigir
-                    </Link>
+                  {admin && <AcaoLink icone="lapis" rotulo="Corrigir" href={`/revisar?exame=${e.id}`} />}
+                  {/* Com o envio guardado, apaga-se o envio (leva os valores). Os antigos não têm envio. */}
+                  {envio ? (
+                    <ApagarEnvio documentoId={envio} rotulo="Apagar" aparencia="barra" />
+                  ) : (
+                    daFamilia && <ApagarSemEnvio exameId={e.id} />
                   )}
-                </div>
-                {/* Com o envio guardado, apaga-se o envio (leva os valores). Os antigos não têm envio. */}
-                {envio ? (
-                  <div className="w-fit max-w-full">
-                    <ApagarEnvio documentoId={envio} rotulo="Apagar este resultado" />
-                  </div>
-                ) : (
-                  daFamilia && <ApagarSemEnvio exameId={e.id} />
-                )}
+                </BarraDeAcoes>
               </div>
             )}
           </div>
@@ -239,13 +234,16 @@ function ApagarSemEnvio({ exameId }: { exameId: string }) {
 
   if (!perguntando) {
     return (
-      <button type="button" onClick={() => setPerguntando(true)} className="self-start py-2 text-base text-subtle underline underline-offset-4 hover:text-danger">
-        Apagar este resultado
-      </button>
+      <div className={CELULA}>
+        <button type="button" onClick={() => setPerguntando(true)} className={segmento(true)}>
+          <Icone nome="lixo" />
+          Apagar
+        </button>
+      </div>
     );
   }
   return (
-    <div className="flex flex-col gap-2 rounded-xl border-2 border-danger/60 p-3">
+    <div className={`${LINHA_INTEIRA} flex flex-col gap-2 rounded-xl border-2 border-danger/60 p-3`}>
       <p className="text-base text-ink">Apagar este resultado? Os valores saem da linha do tempo e das tendências.</p>
       {erro && <p className="text-base text-danger" role="alert">{erro}</p>}
       <Button variant="primary" disabled={ocupado} onClick={() => setPerguntando(false)} className="h-12 text-base">

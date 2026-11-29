@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { Acao, BarraDeAcoes } from "@/components/barra-de-acoes";
 import { useRole } from "@/lib/role-context";
 import { Badge, Button, Card, Field, Input } from "@/components/ui";
 import type { ResumoConsulta } from "@/lib/ai/schemas";
@@ -88,9 +89,6 @@ function ConsultaItem({
         <div className="flex items-center gap-2">
           {c.status_processamento === "concluido" && <Badge tone="success">resumida</Badge>}
           {c.status_processamento === "falhou" && <Badge tone="warn">falhou</Badge>}
-          <Button variant="ghost" onClick={onRemover} className="h-7 px-2 text-xs">
-            Remover
-          </Button>
         </div>
       </div>
 
@@ -168,13 +166,15 @@ function ConsultaItem({
       )}
 
       <div className="flex flex-col gap-2">
-        <button
-          type="button"
-          onClick={() => setAberto(!aberto)}
-          className="self-start text-xs text-primary hover:underline"
-        >
-          {aberto ? "Esconder texto da consulta" : r ? "Ver ou editar o texto da consulta" : "Colar o texto da consulta e gerar resumo"}
-        </button>
+        <BarraDeAcoes>
+          <Acao
+            icone="lapis"
+            rotulo={aberto ? "Esconder o texto" : r ? "Ver ou editar o texto" : "Colar o texto e resumir"}
+            aberta={aberto}
+            onClick={() => setAberto(!aberto)}
+          />
+          <Acao icone="lixo" rotulo="Remover" perigo onClick={onRemover} />
+        </BarraDeAcoes>
         {aberto && (
           <>
             <textarea
@@ -399,6 +399,7 @@ function ConsultasFamilia() {
   }
 
   async function remover(id: string) {
+    if (!window.confirm("Remover esta consulta? Ela sai da lista, com o áudio e o resumo.")) return;
     await supabase
       .from("consulta")
       .update({ deleted_at: new Date().toISOString() })

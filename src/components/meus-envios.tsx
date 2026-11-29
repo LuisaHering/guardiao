@@ -4,7 +4,7 @@
 
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
-import { Button } from "@/components/ui";
+import { Acao, BarraDeAcoes } from "@/components/barra-de-acoes";
 import { ApagarEnvio } from "@/components/apagar-envio";
 import { EVENTO_ENVIOS } from "@/lib/apagar";
 import { abrirArquivo, quandoEnviado } from "@/lib/documentos";
@@ -56,16 +56,14 @@ export function MeusEnvios({ idosoId, versao = 0 }: { idosoId: string; versao?: 
       {erro && <p className="text-base text-danger" role="alert">{erro}</p>}
       {enviados.map((d) => (
         <div key={d.id} className="flex flex-col gap-2 rounded-2xl bg-panel px-4 py-3">
-          <div className="flex items-center justify-between gap-2">
-            <span className="min-w-0">
-              <span className="block text-base font-medium text-ink">{d.nome}</span>
-              <span className="block text-sm text-subtle">Enviado em {quandoEnviado(d.created_at)}</span>
-            </span>
-            <Button className="h-11 text-base" onClick={async () => setErro(await abrirArquivo(createClient(), "documentos", d.arquivo_url))}>
-              Ver
-            </Button>
-          </div>
-          <ApagarEnvio documentoId={d.id} rotulo="Mandei errado, apagar" />
+          <p>
+            <span className="block text-base font-medium text-ink">{d.nome}</span>
+            <span className="block text-sm text-subtle">Enviado em {quandoEnviado(d.created_at)}</span>
+          </p>
+          <BarraDeAcoes>
+            <Acao icone="arquivo" rotulo="Ver" onClick={async () => setErro(await abrirArquivo(createClient(), "documentos", d.arquivo_url))} />
+            <ApagarEnvio documentoId={d.id} rotulo="Mandei errado, apagar" aparencia="barra" />
+          </BarraDeAcoes>
         </div>
       ))}
     </section>

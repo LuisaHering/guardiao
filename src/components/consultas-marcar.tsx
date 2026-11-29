@@ -9,6 +9,7 @@ import { createClient } from "@/lib/supabase/client";
 import { useRole } from "@/lib/role-context";
 import { Button, Input } from "@/components/ui";
 import { Marcar } from "@/components/pedidos-exame";
+import { Acao, BarraDeAcoes } from "@/components/barra-de-acoes";
 import {
   anotarConsulta,
   apagarConsulta,
@@ -26,7 +27,6 @@ import { cn } from "@/lib/cn";
 const COR: Record<Tom, string> = { perigo: "text-danger", alerta: "text-warn", normal: "text-subtle", feito: "text-success" };
 const cartao = "flex flex-col gap-3 rounded-2xl border-2 border-line bg-card p-4";
 const voltar = "-ml-2 inline-flex h-11 w-fit items-center gap-2 rounded-lg px-2 text-base font-medium text-ink hover:bg-panel";
-const discreto = "self-center py-2 text-base text-subtle underline underline-offset-4 hover:text-ink disabled:opacity-50";
 
 function useConsultas(idosoId: string) {
   const [consultas, setConsultas] = useState<ConsultaMarcar[] | null>(null);
@@ -249,29 +249,30 @@ function Detalhe({ consulta: c, eu }: { consulta: ConsultaMarcar; eu: string }) 
           <Button variant="primary" disabled={ocupado} onClick={() => fazer(() => consultaFeita(createClient(), c.id))} className="h-16 text-xl">
             Sim, já foi
           </Button>
-          <button type="button" disabled={ocupado} onClick={() => setMarcando(true)} className={discreto}>
-            {c.dia ? "Mudar o dia" : "Dizer o dia"}
-          </button>
         </>
       ) : null}
 
-      {!marcando &&
-        (c.criado_por === eu || admin) &&
-        (apagando ? (
-          <div className="flex flex-col gap-2 rounded-xl border-2 border-danger/60 p-3">
-            <p className="text-lg font-semibold text-ink">Apagar esta consulta? Ela some para todos.</p>
-            <Button variant="primary" disabled={ocupado} onClick={() => setApagando(false)} className="h-14 text-lg">
-              Não, deixar como está
-            </Button>
-            <Button disabled={ocupado} onClick={() => fazer(() => apagarConsulta(createClient(), c.id))} className="h-12 border-danger! text-base text-danger!">
-              Sim, apagar
-            </Button>
-          </div>
-        ) : (
-          <button type="button" disabled={ocupado} onClick={() => setApagando(true)} className={cn(discreto, "hover:text-danger")}>
-            Apagar
-          </button>
-        ))}
+      {!marcando && !apagando && (
+        <BarraDeAcoes>
+          {c.status === "marcada" && (
+            <Acao icone="calendario" rotulo={c.dia ? "Mudar o dia" : "Dizer o dia"} disabled={ocupado} onClick={() => setMarcando(true)} />
+          )}
+          {(c.criado_por === eu || admin) && (
+            <Acao icone="lixo" rotulo="Apagar" perigo disabled={ocupado} onClick={() => setApagando(true)} />
+          )}
+        </BarraDeAcoes>
+      )}
+      {apagando && (
+        <div className="flex flex-col gap-2 rounded-xl border-2 border-danger/60 p-3">
+          <p className="text-lg font-semibold text-ink">Apagar esta consulta? Ela some para todos.</p>
+          <Button variant="primary" disabled={ocupado} onClick={() => setApagando(false)} className="h-14 text-lg">
+            Não, deixar como está
+          </Button>
+          <Button disabled={ocupado} onClick={() => fazer(() => apagarConsulta(createClient(), c.id))} className="h-12 border-danger! text-base text-danger!">
+            Sim, apagar
+          </Button>
+        </div>
+      )}
     </div>
   );
 }

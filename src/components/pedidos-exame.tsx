@@ -17,6 +17,7 @@ import { QuemConfere } from "@/components/conferir-valores";
 import { ValoresDoExame } from "@/components/resultados-exame";
 import { PapelAMao, VerPapel } from "@/components/ver-papel";
 import { ApagarEnvio } from "@/components/apagar-envio";
+import { Acao, BarraDeAcoes } from "@/components/barra-de-acoes";
 import { hojeBR, somarDias } from "@/lib/medicacao";
 import {
   COLUNAS_PEDIDO,
@@ -473,11 +474,6 @@ function Detalhe({ idosoId, pedido, admin, onVoltar }: { idosoId: string; pedido
             Já tenho o resultado
           </Button>
         )}
-        {!marcando && !mandando && pedido.status === "marcado" && (
-          <button type="button" disabled={ocupado} onClick={() => setMarcando(true)} className={discreto}>
-            {pedido.dia ? "Mudar o dia" : "Dizer o dia"}
-          </button>
-        )}
 
         {soCuida && pedido.status === "resultado_enviado" &&
           (chamado ? (
@@ -534,27 +530,36 @@ function Detalhe({ idosoId, pedido, admin, onVoltar }: { idosoId: string; pedido
       {!marcando && pedido.resultado_documento_id && (
         <ArquivoGuardado key={pedido.resultado_documento_id} documentoId={pedido.resultado_documento_id} rotulo="Abrir o resultado" />
       )}
-      {!marcando && pedido.resultado_documento_id && (
-        <ApagarEnvio
-          key={`apagar-${pedido.resultado_documento_id}`}
-          documentoId={pedido.resultado_documento_id}
-          rotulo="Apagar o resultado"
-        />
-      )}
       {!marcando && pedido.documento_id && (
         <ArquivoGuardado key={pedido.documento_id} documentoId={pedido.documento_id} rotulo="Abrir o pedido" />
       )}
-      {!marcando && pedido.documento_id && (
-        <ApagarEnvio
-          key={`apagar-${pedido.documento_id}`}
-          documentoId={pedido.documento_id}
-          rotulo="Apagar este pedido"
-        />
+      {!marcando && !mandando && (
+        <BarraDeAcoes>
+          {pedido.status === "marcado" && (
+            <Acao icone="calendario" rotulo={pedido.dia ? "Mudar o dia" : "Dizer o dia"} disabled={ocupado} onClick={() => setMarcando(true)} />
+          )}
+          {pedido.resultado_documento_id && (
+            <ApagarEnvio
+              key={`apagar-${pedido.resultado_documento_id}`}
+              documentoId={pedido.resultado_documento_id}
+              rotulo="Apagar resultado"
+              aparencia="barra"
+            />
+          )}
+          {pedido.documento_id && (
+            <ApagarEnvio
+              key={`apagar-${pedido.documento_id}`}
+              documentoId={pedido.documento_id}
+              rotulo="Apagar pedido"
+              aparencia="barra"
+            />
+          )}
+          {admin && pedido.status !== "concluido" && !cancelando && (
+            <Acao icone="cancelar" rotulo="Cancelar pedido" perigo disabled={ocupado} onClick={() => setCancelando(true)} />
+          )}
+        </BarraDeAcoes>
       )}
 
-      {admin && pedido.status !== "concluido" && !cancelando && !marcando && (
-        <button type="button" onClick={() => setCancelando(true)} className={cn(discreto, "hover:text-danger")}>Cancelar este pedido</button>
-      )}
       {cancelando && (
         <div className="flex flex-col gap-2 rounded-xl border border-danger/50 p-3">
           <p className="text-base text-ink">O pedido sai da lista, junto com a tarefa e o lembrete. Quem cuida é avisado.</p>

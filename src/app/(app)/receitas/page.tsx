@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { Acao, AcaoLink, BarraDeAcoes } from "@/components/barra-de-acoes";
 import { useRole } from "@/lib/role-context";
 import { Badge, Button, Card, Field, Input } from "@/components/ui";
 import { extensaoDoArquivo, reduzirParaIA } from "@/lib/imagem";
@@ -433,29 +434,22 @@ export default function ReceitasPage() {
                 <p className="text-sm font-medium text-ink">
                   {r.medico || "Receita"} · {dataCurta(r.data ?? r.created_at)}
                 </p>
-                <div className="flex items-center gap-1">
-                  {docs[r.id] && (
-                    <a
-                      href={docs[r.id]}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="text-xs text-primary hover:underline"
-                    >
-                      Ver documento
-                    </a>
-                  )}
-                  <Button
-                    variant="ghost"
-                    onClick={() => setRemovendo(removendo === r.id ? null : r.id)}
-                    className="h-7 px-2 text-xs"
-                  >
-                    Remover
-                  </Button>
-                </div>
               </div>
               <p className="text-xs text-subtle">
                 {meds.join(", ") || "Nenhum remédio ativo ligado a esta receita."}
               </p>
+              <div className="mt-2">
+                <BarraDeAcoes>
+                  {docs[r.id] && <AcaoLink icone="arquivo" rotulo="Ver documento" href={docs[r.id]} fora />}
+                  <Acao
+                    icone="lixo"
+                    rotulo="Remover"
+                    perigo
+                    aberta={removendo === r.id}
+                    onClick={() => setRemovendo(removendo === r.id ? null : r.id)}
+                  />
+                </BarraDeAcoes>
+              </div>
 
               {removendo === r.id && (
                 <div className="mt-2 flex flex-col gap-3 rounded-lg bg-panel p-3">
