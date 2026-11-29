@@ -362,17 +362,28 @@ fechado. O aplicativo não marca a consulta com o consultório.
 
 ## Pedidos e resultados de exame
 
-No menu há **um item só, "Exames"**: em cima o que está em andamento (marcar, fazer, enviar o
-resultado, conferir) e, abaixo, os resultados conferidos, com as tendências. Ler um laudo,
-corrigir valores e unir nomes ficam numa tela aberta por ali, só para a família. Cada envio mostra
-**quando foi enviado**, para dois parecidos não se confundirem.
+No menu há **um item só, "Exames"**: em cima o que está **em andamento** (marcar, fazer, enviar o
+resultado, conferir) e, abaixo, os **resultados** em linhas, já mostrando o que está fora da faixa
+do laudo. Tudo o que entra passa pelo **"+ Adicionar"**: pedido de exame (foto ou arquivo; o
+administrador sem o papel pode escrever) ou resultado de exame. O resultado fica guardado assim que
+é escolhido, e a família decide se confere os valores agora ou depois. Dentro de cada resultado
+ficam o laudo, o **Corrigir** (só o administrador) e o apagar. Cada envio mostra **quando foi
+enviado**, para dois parecidos não se confundirem.
+
+**O mesmo item não vira dois gráficos.** Na tela "Conferir os valores", cada linha diz para que
+gráfico vai e permite mudar antes de guardar: escolher um item já guardado (só os de mesma unidade,
+ou que o aplicativo sabe converter) ou dizer que é um item novo. A IA sugere a ligação; nada é
+ligado sem a pessoa ver. O que já ficou repetido é juntado em **Tendências** ("O mesmo item aparece
+duas vezes?"), só entre nomes de mesma unidade, mostrando quantos resultados mudam.
+**Limites:** juntar não pode ser desfeito, e ter a mesma unidade não prova que sejam o mesmo exame
+(colesterol e glicose usam mg/dL): a decisão é de quem junta. Quando quem cuida confere os valores,
+a escolha do gráfico não aparece.
 
 **Arquivo repetido.** Antes de enviar um papel, o aplicativo avisa se o mesmo arquivo já está lá,
 dizendo o tipo, o dia, a hora e quem enviou, e quem envia decide. A comparação usa um resumo do
 conteúdo do arquivo (não dá para reconstruir o arquivo a partir dele); para envios anteriores a
 29/11/2026 compara tamanho e tipo, e o aviso diz "parece". Testado em
-`20261129120000_arquivo_repetido.sql`. **Limites:** duas fotos diferentes do mesmo papel não são
-reconhecidas como repetidas, e o envio por "Ler um laudo" não faz essa checagem.
+`20261129120000_arquivo_repetido.sql`. **Limite:** duas fotos diferentes do mesmo papel não são reconhecidas como repetidas.
 
 Conferido um resultado que chegou sem pedido, ele passa a ter o **nome do exame** (antes ficava
 "Resultado de dd/mm", igual a outro ainda por conferir), e o aviso de "resultado enviado" sai dos
@@ -393,7 +404,7 @@ os valores nesse passo.
 | Com o dia | vira tarefa na tela Hoje com o que levar e o preparo |
 | Véspera | aviso dentro do aplicativo, com o preparo |
 | No dia | "Fiz" marca o exame como feito; "Não consegui" volta para falta marcar |
-| Resultado | foto ou PDF, em qualquer situação do pedido ou sem pedido; o arquivo já pode ser aberto, e os valores aparecem depois que a família os confere na tela de Exames |
+| Resultado | foto ou PDF, em qualquer situação do pedido ou sem pedido; o arquivo já pode ser aberto, e os valores aparecem depois que a família os confere |
 | Cancelar | só o administrador; a tarefa e o aviso da véspera saem |
 
 O preparo é só o que está escrito no papel. Sem isso, a tela pede para confirmar com o
@@ -447,8 +458,8 @@ Só o administrador corrige (a tela e as funções do banco conferem).
 | Valores de exame | valor, unidade, referência, dia e laboratório; dá para tirar ou adicionar linha. Não há nova leitura pela IA. Quem cuida é avisado do que mudou |
 
 Valores corrigidos viram uma **versão nova** do exame; a anterior fica escondida no histórico, e
-as linhas alteradas ficam marcadas como corrigidas. Um exame já salvo também tem "Corrigir" na
-tela de Exames. Regras testadas em `20261125210000_admin_corrige.sql` e
+as linhas alteradas ficam marcadas como corrigidas. Um exame já salvo também tem "Corrigir" dentro dele, em
+Exames. Regras testadas em `20261125210000_admin_corrige.sql` e
 `tests/correcoes.test.mjs`.
 
 ## Pedidos para os familiares

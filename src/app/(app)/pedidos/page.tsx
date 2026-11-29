@@ -8,16 +8,13 @@ import { ResultadosExame } from "@/components/resultados-exame";
 export default function PedidosPage() {
   const membership = useRole();
   if (!membership?.idosoId) return <p className="text-sm text-subtle">Crie o perfil do idoso primeiro.</p>;
-  const cuidador = membership.role === "cuidador";
 
   return (
     <div className="mx-auto flex max-w-md flex-col gap-5">
       <PedidosExame
         idosoId={membership.idosoId}
         titulo="Exames"
-        depois={(abrirEnvio) => (
-          <ResultadosExame idosoId={membership.idosoId as string} familia={!cuidador} onAbrirEnvio={abrirEnvio} />
-        )}
+        depois={<ResultadosExame idosoId={membership.idosoId} />}
       />
     </div>
   );

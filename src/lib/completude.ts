@@ -64,7 +64,7 @@ export function calcularCompletude(d: DadosCompletude): ResultadoCompletude {
     item("comunicacao", "Como gosta de ser tratado", "Uma preferência sobre o jeito de tratar.", "/identidade", 5, d.preferenciasComunicacao >= 1 ? 1 : 0),
     item("memorias", "Uma memória ou parte da história", "Um pedaço da história de vida.", "/identidade", 5, d.memorias >= 1 ? 1 : 0),
     item("diretiva", "Diretiva de cuidado", "Preferências de cuidado e de fim de vida.", "/diretivas", 10, d.diretiva ? 1 : 0),
-    item("exames", "Um exame confirmado", "Leia e confirme um laudo.", "/exames", 5, d.exames >= 1 ? 1 : 0),
+    item("exames", "Um exame confirmado", "Envie um resultado e confira os valores.", "/pedidos", 5, d.exames >= 1 ? 1 : 0),
     item("consultas", "Uma consulta registrada", "Registre uma consulta.", "/consultas", 5, d.consultas >= 1 ? 1 : 0),
   ];
 

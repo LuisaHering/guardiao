@@ -25,11 +25,21 @@ type Props = {
   idosoId: string;
   /** quando a foto já foi enviada (marcada como outra coisa), só falta dizer de qual exame é */
   documentoId?: string;
+  /** dentro de um quadro que já tem título e "Voltar": não repete os dois */
+  noQuadro?: boolean;
   onFim: () => void;
 };
 
 /** Foto na hora, ou um PDF / foto que já está no celular. */
-export function EscolherArquivoDoResultado({ ocupado, onEscolher }: { ocupado: boolean; onEscolher: (a: File) => void }) {
+export function EscolherArquivoDoResultado({
+  ocupado,
+  semTitulo,
+  onEscolher,
+}: {
+  ocupado: boolean;
+  semTitulo?: boolean;
+  onEscolher: (a: File) => void;
+}) {
   const opcao = (rotulo: string, aceita: string, camera: boolean, destaque: boolean) => (
     <label
       className={cn(
@@ -55,21 +65,24 @@ export function EscolherArquivoDoResultado({ ocupado, onEscolher }: { ocupado: b
   );
   return (
     <div className="flex flex-col gap-2">
-      <p className="text-lg font-semibold text-ink">{ocupado ? "Enviando o resultado..." : "Enviar o resultado"}</p>
+      {(ocupado || !semTitulo) && (
+        <p className="text-lg font-semibold text-ink">{ocupado ? "Enviando o resultado..." : "Enviar o resultado"}</p>
+      )}
       {opcao("Tirar foto do resultado", "image/*", true, true)}
       {opcao("Escolher PDF ou foto do celular", "image/*,application/pdf", false, false)}
     </div>
   );
 }
 
-export function EnviarResultado({ idosoId, documentoId, onFim }: Props) {
+export function EnviarResultado({ idosoId, documentoId, noQuadro, onFim }: Props) {
   // null = carregando; "avulso" = não é de nenhum pedido anotado
   const [pedidos, setPedidos] = useState<PedidoExame[] | null>(null);
   const [escolha, setEscolha] = useState<PedidoExame | "avulso" | null>(null);
   const [ocupado, setOcupado] = useState(false);
   // o exame em que o resultado ficou, depois de enviado
-  const [pronto, setPronto] = useState<string | null>(null);
-  const cuidador = useRole()?.role === "cuidador";
+  const [pronto, setPronto] = useState<{ pedidoId: string; documentoId: string } | null>(null);
+  const papel = useRole()?.role;
+  const cuidador = papel === "cuidador";
   const [erro, setErro] = useState<string | null>(null);
   const ligouSozinho = useRef(false);
 
@@ -92,7 +105,7 @@ export function EnviarResultado({ idosoId, documentoId, onFim }: Props) {
         ligouSozinho.current = true;
         const r = await ligarResultado(createClient(), null, documentoId);
         if ("erro" in r) setErro(r.erro);
-        else setPronto(r.pedidoId);
+        else setPronto(r);
       }
     })();
     return () => {
@@ -106,7 +119,7 @@ export function EnviarResultado({ idosoId, documentoId, onFim }: Props) {
     const r = await acao();
     setOcupado(false);
     if ("erro" in r) setErro(r.erro);
-    else setPronto(r.pedidoId);
+    else setPronto(r);
   }
 
   const idDo = (e: PedidoExame | "avulso") => (e === "avulso" ? null : e.id);
@@ -121,7 +134,23 @@ export function EnviarResultado({ idosoId, documentoId, onFim }: Props) {
     return (
       <div className="flex flex-col gap-3">
         <p className="text-xl font-semibold text-success" role="status">✓ Resultado enviado</p>
-        <QuemConfere idosoId={idosoId} pedidoId={pronto} onFim={onFim} />
+        <QuemConfere idosoId={idosoId} pedidoId={pronto.pedidoId} onFim={onFim} />
+      </div>
+    );
+  }
+
+  if (pronto && papel === "familiar") {
+    return (
+      <div className="flex flex-col gap-3" role="status">
+        <p className="text-2xl font-bold text-ink">Conferir os valores agora?</p>
+        <p className="text-base text-subtle">O arquivo já está guardado.</p>
+        <Link
+          href={`/exames?documento=${pronto.documentoId}&pedido=${pronto.pedidoId}`}
+          className="flex min-h-16 items-center justify-center rounded-lg bg-primary text-xl font-medium text-white"
+        >
+          Conferir agora
+        </Link>
+        <Button onClick={onFim} className="h-14 text-lg">Depois</Button>
       </div>
     );
   }
@@ -169,6 +198,7 @@ export function EnviarResultado({ idosoId, documentoId, onFim }: Props) {
           {escolha !== "avulso" && <p className="text-lg text-ink">Resultado de: <strong>{escolha.exames.join(", ")}</strong></p>}
           <EscolherArquivoDoResultado
             ocupado={ocupado}
+            semTitulo={noQuadro && escolha === "avulso" && pedidos.length === 0}
             onEscolher={(arquivo) => concluir(() => enviarResultado(createClient(), idosoId, idDo(escolha), arquivo))}
           />
           {pedidos.length > 0 && (
@@ -179,7 +209,7 @@ export function EnviarResultado({ idosoId, documentoId, onFim }: Props) {
         </>
       )}
 
-      <Button variant="ghost" disabled={ocupado} onClick={onFim} className="h-12 text-base">Cancelar</Button>
+      {!noQuadro && <Button variant="ghost" disabled={ocupado} onClick={onFim} className="h-12 text-base">Cancelar</Button>}
     </div>
   );
 }

@@ -1,10 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { useRole } from "@/lib/role-context";
 import { Card } from "@/components/ui";
 import { GraficoTendencia, type Ponto } from "@/components/grafico-tendencia";
+import { JuntarNomes } from "@/components/juntar-nomes";
 import {
   dataCurta,
   fmt,
@@ -134,6 +136,9 @@ export default function TendenciasPage() {
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-6">
       <div>
+        <Link href="/pedidos" className="mb-2 inline-flex h-10 items-center gap-2 rounded-lg border border-line bg-card px-3 text-sm font-medium text-ink hover:bg-panel">
+          <span aria-hidden>←</span> Exames
+        </Link>
         <h1 className="text-2xl font-semibold text-ink">Tendências</h1>
         <p className="text-sm text-subtle">
           Como cada resultado de exame de {membership.idosoNome} mudou ao longo do
@@ -207,6 +212,18 @@ export default function TendenciasPage() {
             )}
           </Card>
         </>
+      )}
+
+      {membership.role !== "cuidador" && analitos.length >= 2 && (
+        <JuntarNomes
+          analitos={analitos}
+          onJuntou={async (_some, fica) => {
+            // Mostra o gráfico que ficou, lido de novo com os resultados juntos.
+            setSelecionado("");
+            await carregarAnalitos();
+            setSelecionado(fica);
+          }}
+        />
       )}
     </div>
   );

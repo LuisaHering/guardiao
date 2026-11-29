@@ -179,7 +179,7 @@ export function CorrigirValores({ idosoId, exameId, leituraId }: { idosoId: stri
         <p className="text-lg font-semibold text-success">✓ {fim}</p>
         <div className="flex flex-wrap gap-3">
           <Link href="/painel" className="text-sm text-primary hover:underline">Voltar ao painel</Link>
-          <Link href="/exames" className="text-sm text-primary hover:underline">Ver os exames</Link>
+          <Link href="/pedidos" className="text-sm text-primary hover:underline">Ver os exames</Link>
         </div>
       </Card>
     );

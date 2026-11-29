@@ -1,7 +1,7 @@
 // Testes da regra de unidade dos resultados de exame. Rodar com: npm test
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { numeroDoTexto, resolver } from "../src/lib/analitos.ts";
+import { candidatosPara, numeroDoTexto, resolver } from "../src/lib/analitos.ts";
 
 const linha = (extra = {}) => ({
   nome: "Glicose", valor: "99", unidade: "mg/dL", refMin: "70", refMax: "99", analitoId: null, ...extra,
@@ -37,3 +37,26 @@ test("sem nome ou com valor que não é número não passa", () => {
   assert.ok(resolver(linha({ nome: " " }), []).erro);
   assert.ok(resolver(linha({ valor: "reagente" }), []).erro);
 });
+
+test("\"é um item novo\" desfaz a ligação sugerida", () => {
+  const r = resolver(linha({ nome: "Glicose pós-refeição", analitoId: "g", comoNovo: true }), glicose);
+  assert.equal(r.erro, null);
+  assert.equal(r.novo, true);
+});
+
+test("item novo com o mesmo nome de um que existe é recusado", () => {
+  const r = resolver(linha({ nome: "glicose", comoNovo: true }), glicose);
+  assert.match(r.erro, /mude o nome/);
+});
+
+test("só oferece itens de unidade igual ou que dá para converter", () => {
+  const itens = [
+    { id: "g", nome_canonico: "Glicose em jejum", unidade_canonica: "mg/dL" },
+    { id: "h", nome_canonico: "Hemoglobina", unidade_canonica: "g/dL" },
+    { id: "s", nome_canonico: "Sem unidade", unidade_canonica: null },
+  ];
+  assert.deepEqual(candidatosPara(linha({ nome: "Glicemia" }), itens).map((a) => a.id), ["g"]);
+  assert.deepEqual(candidatosPara(linha({ nome: "Glicemia", valor: "5,5", unidade: "mmol/L", refMin: "", refMax: "" }), itens).map((a) => a.id), ["g"]);
+  assert.deepEqual(candidatosPara(linha({ nome: "Índice", unidade: "" }), itens).map((a) => a.id), ["s"]);
+});
+

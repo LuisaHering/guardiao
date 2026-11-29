@@ -9,7 +9,9 @@ import { useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { useRole } from "@/lib/role-context";
 import { Button, Input } from "@/components/ui";
-import { EnviarFoto } from "@/components/papeis";
+import { ConferirPapel } from "@/components/conferir-papel";
+import { AVISO_PLANO_GRATIS, NOME_PROVEDOR } from "@/lib/ai/nome-provedor";
+import { enviarPapel } from "@/lib/documentos";
 import { EnviarResultado, EscolherArquivoDoResultado } from "@/components/enviar-resultado";
 import { QuemConfere } from "@/components/conferir-valores";
 import { ValoresDoExame } from "@/components/resultados-exame";
@@ -47,7 +49,7 @@ export function PedidosExame({
 }: {
   idosoId: string;
   titulo: string;
-  depois?: (abrir: (id: string) => void) => React.ReactNode;
+  depois?: React.ReactNode;
 }) {
   const supabase = createClient();
   const membership = useRole();
@@ -55,8 +57,9 @@ export function PedidosExame({
   const [pedidos, setPedidos] = useState<PedidoExame[] | null>(null);
   // "?abrir=": vindo de "Para resolver", o pedido já abre.
   const [aberto, setAberto] = useState<string | null>(useSearchParams().get("abrir"));
-  const [anotando, setAnotando] = useState(false);
-  const [colocando, setColocando] = useState<"pedido" | "resultado" | null>(null);
+  const daFamilia = admin || membership?.role === "familiar";
+  const [escolhendo, setEscolhendo] = useState(false);
+  const [colocando, setColocando] = useState<"pedido" | "resultado" | "mao" | null>(null);
   const [versao, setVersao] = useState(0);
   const [falha, setFalha] = useState<string | null>(null);
 
@@ -92,17 +95,27 @@ export function PedidosExame({
   if (colocando) {
     const fechar = () => {
       setColocando(null);
+      setEscolhendo(false);
       setVersao((v) => v + 1);
     };
     return (
-      <div className="flex flex-col gap-3">
-        <button type="button" onClick={fechar} className="inline-flex h-11 w-fit items-center gap-2 rounded-lg border border-line bg-card px-4 text-base font-medium text-ink hover:bg-panel">
-          <span aria-hidden>←</span> Todos os exames
+      <div className="flex flex-col gap-3 rounded-2xl border-2 border-line bg-card p-4">
+        <button
+          type="button"
+          onClick={() => (colocando === "mao" ? setColocando("pedido") : fechar())}
+          className="-ml-2 inline-flex h-11 w-fit items-center gap-2 rounded-lg px-2 text-base font-medium text-ink hover:bg-panel"
+        >
+          <span aria-hidden>←</span> Voltar
         </button>
-        {colocando === "pedido" ? (
-          <EnviarFoto idosoId={idosoId} tipos={["pedido_exame"]} />
-        ) : (
-          <EnviarResultado idosoId={idosoId} onFim={fechar} />
+        {colocando === "pedido" && (
+          <NovoPedidoDeExame idosoId={idosoId} onFim={fechar} onEscrever={admin ? () => setColocando("mao") : undefined} />
+        )}
+        {colocando === "mao" && <Anotar idosoId={idosoId} noQuadro onFim={fechar} />}
+        {colocando === "resultado" && (
+          <>
+            <h1 className="text-2xl font-bold text-ink">Resultado de exame</h1>
+            <EnviarResultado idosoId={idosoId} noQuadro onFim={fechar} />
+          </>
         )}
       </div>
     );
@@ -120,53 +133,65 @@ export function PedidosExame({
   const concluidos = pedidos.filter((p) => p.status === "concluido" && (p.laudo || !p.exame_arquivo));
 
   const linha = (p: PedidoExame) => {
-    const s = situacao(p);
+    const st = situacao(p);
+    const conferir = daFamilia && p.status === "resultado_enviado";
     return (
-      <button
+      <div
         key={p.id}
-        type="button"
-        onClick={() => setAberto(p.id)}
         className={cn(
-          "flex min-h-[76px] w-full items-center gap-3 rounded-2xl border-2 px-4 py-3 text-left",
-          s.tom === "perigo"
-            ? "border-danger bg-danger/10"
-            : p.status === "falta_marcar" || p.status === "resultado_enviado"
-              ? "border-warn bg-card hover:bg-panel"
-              : "border-line bg-card hover:bg-panel",
+          "flex items-center gap-2 rounded-r-xl border-l-4 pr-2",
+          st.tom === "perigo" ? "border-danger bg-danger/10" : st.tom === "alerta" ? "border-warn bg-card" : "border-line bg-card",
         )}
       >
-        <span className="min-w-0 flex-1">
-          <span className="block text-lg font-semibold leading-tight text-ink">{p.exames.join(", ")}</span>
-          <span className={cn("block text-base font-medium", COR[s.tom])}>{s.texto}</span>
-          {enviadoEm(p) && <span className="block text-sm text-subtle">{enviadoEm(p)}</span>}
-        </span>
-        <span className="text-2xl text-subtle" aria-hidden>›</span>
-      </button>
+        <button type="button" onClick={() => setAberto(p.id)} className="flex min-h-[72px] min-w-0 flex-1 items-center gap-2 px-3 py-2 text-left">
+          <span className="min-w-0 flex-1">
+            <span className="block text-lg font-semibold leading-tight text-ink">{p.exames.join(", ")}</span>
+            <span className={cn("block text-base font-medium", COR[st.tom])}>{st.texto}</span>
+            {enviadoEm(p) && <span className="block text-sm text-subtle">{enviadoEm(p)}</span>}
+          </span>
+          {!conferir && <span className="text-2xl text-subtle" aria-hidden>›</span>}
+        </button>
+        {conferir && (
+          <Link
+            href={`/exames?documento=${p.resultado_documento_id}&pedido=${p.id}`}
+            className="inline-flex h-11 shrink-0 items-center rounded-lg border border-line bg-card px-4 text-base font-medium text-ink hover:bg-panel"
+          >
+            Conferir
+          </Link>
+        )}
+      </div>
     );
   };
 
+  const opcao = (qual: "pedido" | "resultado", titulo: string, explica: string) => (
+    <button
+      type="button"
+      onClick={() => setColocando(qual)}
+      className="flex min-h-16 w-full flex-col justify-center border-t border-line px-4 py-2 text-left first:border-0 hover:bg-panel"
+    >
+      <span className="text-lg font-semibold text-ink">{titulo}</span>
+      <span className="text-sm text-subtle">{explica}</span>
+    </button>
+  );
+
   return (
     <div className="flex flex-col gap-3">
-      <h1 className="text-2xl font-semibold text-ink">{titulo}</h1>
-      <div className="grid grid-cols-2 gap-2">
-        {(
-          [
-            ["pedido", "Colocar pedido de exame"],
-            ["resultado", "Colocar resultado de exame"],
-          ] as const
-        ).map(([qual, rotulo]) => (
-          <button key={qual} type="button" onClick={() => setColocando(qual)} className="min-h-[76px] rounded-2xl border-2 border-primary bg-card px-3 text-lg font-semibold leading-tight text-ink hover:bg-panel">
-            {rotulo}
-          </button>
-        ))}
+      <div className="flex items-center justify-between gap-3">
+        <h1 className="text-2xl font-semibold text-ink">{titulo}</h1>
+        <Button aria-expanded={escolhendo} onClick={() => setEscolhendo((a) => !a)} className="h-11 border-primary! text-base text-primary!">
+          <span aria-hidden>+</span> Adicionar
+        </Button>
       </div>
+      {escolhendo && (
+        <div className="overflow-hidden rounded-xl border border-line bg-card">
+          {opcao("pedido", "Pedido de exame", "o papel que o médico deu")}
+          {opcao("resultado", "Resultado de exame", "o laudo, em foto ou PDF")}
+        </div>
+      )}
       {falha && <p className="text-base text-danger" role="alert">{falha}</p>}
       <h2 className="pt-1 text-lg font-semibold text-ink">Em andamento</h2>
       {!falha && abertos.length === 0 && <p className="text-base text-subtle">Nenhum exame esperando.</p>}
       {abertos.map(linha)}
-
-      {admin && !anotando && <Button onClick={() => setAnotando(true)} className="h-11">Anotar um pedido à mão</Button>}
-      {admin && anotando && <Anotar idosoId={idosoId} onFim={() => setAnotando(false)} />}
 
       {concluidos.length > 0 && (
         <details>
@@ -174,8 +199,70 @@ export function PedidosExame({
           <div className="mt-2 flex flex-col gap-3">{concluidos.map(linha)}</div>
         </details>
       )}
-      {depois?.(setAberto)}
+      {depois}
     </div>
+  );
+}
+
+/** O pedido que o médico deu: foto ou arquivo. Quem não tem o papel (administrador) escreve. */
+function NovoPedidoDeExame({ idosoId, onFim, onEscrever }: { idosoId: string; onFim: () => void; onEscrever?: () => void }) {
+  const [enviando, setEnviando] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
+  const [enviado, setEnviado] = useState<{ id: string; arquivo: File } | null>(null);
+
+  async function escolher(arquivo: File) {
+    setEnviando(true);
+    setErro(null);
+    const r = await enviarPapel(createClient(), idosoId, arquivo, "pedido_exame");
+    setEnviando(false);
+    if ("erro" in r) setErro(r.erro);
+    else setEnviado({ id: r.id, arquivo });
+  }
+
+  if (enviado) {
+    return <ConferirPapel idosoId={idosoId} documentoId={enviado.id} arquivo={enviado.arquivo} envio="pedido_exame" onFim={onFim} />;
+  }
+
+  const botao = (rotulo: string, camera: boolean) => (
+    <label
+      className={cn(
+        "flex min-h-16 cursor-pointer items-center justify-center rounded-lg px-4 text-center text-lg font-semibold",
+        camera ? "bg-primary text-white" : "border-2 border-line bg-card text-ink",
+        enviando && "pointer-events-none opacity-60",
+      )}
+    >
+      {rotulo}
+      <input
+        type="file"
+        accept={camera ? "image/*" : "image/*,application/pdf"}
+        {...(camera ? { capture: "environment" as const } : {})}
+        className="sr-only"
+        disabled={enviando}
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          e.target.value = "";
+          if (f) escolher(f);
+        }}
+      />
+    </label>
+  );
+
+  return (
+    <>
+      <h1 className="text-2xl font-bold text-ink">Pedido de exame</h1>
+      {enviando && <p className="text-lg font-semibold text-ink" role="status">Enviando...</p>}
+      {botao("Tirar foto do pedido", true)}
+      {botao("Escolher PDF ou foto do celular", false)}
+      {erro && <p className="text-base text-danger" role="alert">{erro}</p>}
+      <p className="text-sm text-subtle">
+        O pedido é lido pela {NOME_PROVEDOR}, e você confere antes de valer.{AVISO_PLANO_GRATIS}
+      </p>
+      {onEscrever && (
+        <button type="button" disabled={enviando} onClick={onEscrever} className="self-center py-2 text-base text-subtle underline underline-offset-4 hover:text-ink">
+          Não tenho o papel, quero escrever
+        </button>
+      )}
+    </>
   );
 }
 
@@ -555,7 +642,7 @@ export function Marcar({
   );
 }
 
-export function Anotar({ idosoId, onFim }: { idosoId: string; onFim: () => void }) {
+export function Anotar({ idosoId, noQuadro, onFim }: { idosoId: string; noQuadro?: boolean; onFim: () => void }) {
   const [exames, setExames] = useState("");
   const [preparo, setPreparo] = useState("");
   const [ocupado, setOcupado] = useState(false);
@@ -578,9 +665,10 @@ export function Anotar({ idosoId, onFim }: { idosoId: string; onFim: () => void 
   }
 
   return (
-    <div className="flex flex-col gap-3 rounded-2xl border border-line bg-card p-4">
+    <div className="flex flex-col gap-3">
+      <p className="text-xl font-bold text-ink">Quais exames o médico pediu?</p>
       <label className="flex flex-col gap-1 text-sm text-subtle">
-        Exames (um por linha)
+        Um por linha
         <textarea value={exames} onChange={(e) => setExames(e.target.value)} rows={3} className="rounded-lg border border-line bg-card p-3 text-base text-ink" />
       </label>
       <label className="flex flex-col gap-1 text-sm text-subtle">
@@ -589,8 +677,8 @@ export function Anotar({ idosoId, onFim }: { idosoId: string; onFim: () => void 
       </label>
       {erro && <p className="text-sm text-danger" role="alert">{erro}</p>}
       <div className="flex gap-2">
-        <Button variant="primary" disabled={ocupado || !exames.trim()} onClick={guardar}>Anotar</Button>
-        <Button variant="ghost" onClick={onFim}>Cancelar</Button>
+        <Button variant="primary" disabled={ocupado || !exames.trim()} onClick={guardar}>Guardar</Button>
+        {!noQuadro && <Button variant="ghost" onClick={onFim}>Cancelar</Button>}
       </div>
     </div>
   );

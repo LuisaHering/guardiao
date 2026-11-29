@@ -96,6 +96,8 @@ export type LinhaDeResultado = {
   refMin: string;
   refMax: string;
   analitoId: string | null;
+  /** a pessoa disse que não é nenhum dos itens que já existem */
+  comoNovo?: boolean;
 };
 
 /** Decide, para uma linha, qual analito ela e, em que unidade fica e se precisa converter. */
@@ -105,14 +107,16 @@ export function resolver(l: LinhaDeResultado, analitos: AnalitoConhecido[]) {
   const refMax = numeroDoTexto(l.refMax);
 
   const porId = l.analitoId ? analitos.find((a) => a.id === l.analitoId) : undefined;
-  const alvo =
-    porId ??
-    analitos.find((a) => normalizar(a.nome_canonico) === normalizar(l.nome));
+  const mesmoNome = analitos.find((a) => normalizar(a.nome_canonico) === normalizar(l.nome));
+  // "É um item novo": a pessoa disse que não é nenhum dos que já existem.
+  const alvo = l.comoNovo ? undefined : (porId ?? mesmoNome);
 
   let erro: string | null = null;
   if (!l.nome.trim()) erro = "Falta o nome.";
   else if (valor === null || Number.isNaN(valor)) erro = "Valor inválido.";
   else if (Number.isNaN(refMin) || Number.isNaN(refMax)) erro = "Faixa de referência inválida.";
+  // O banco juntaria dois itens de mesmo nome: para ser outro, o nome precisa mudar.
+  else if (l.comoNovo && mesmoNome) erro = "Já existe um item com este nome. Para criar outro, mude o nome.";
 
   let valorFinal = valor;
   let refMinFinal = refMin;
@@ -146,4 +150,12 @@ export function resolver(l: LinhaDeResultado, analitos: AnalitoConhecido[]) {
     convertido,
     erro,
   };
+}
+
+/** Os itens já guardados que podem receber esta linha: mesma unidade, ou uma que sei converter. */
+export function candidatosPara(l: LinhaDeResultado, analitos: AnalitoConhecido[]) {
+  return analitos.filter((a) => {
+    const r = resolver({ ...l, analitoId: a.id, comoNovo: false }, [a]);
+    return !r.erro && normalizarUnidade(r.unidadeFinal) === normalizarUnidade(a.unidade_canonica);
+  });
 }

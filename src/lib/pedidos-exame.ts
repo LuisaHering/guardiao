@@ -151,7 +151,7 @@ export const encerrarExame = (supabase: SupabaseClient, id: string, cancelar = f
 export const marcarLaudo = (supabase: SupabaseClient, id: string) =>
   chamar(supabase, "marcar_laudo", { p_pedido: id }, "Não consegui guardar. Tente de novo.");
 
-export type ResultadoLigado = { pedidoId: string } | { erro: string };
+export type ResultadoLigado = { pedidoId: string; documentoId: string } | { erro: string };
 
 /** Liga um arquivo já enviado ao pedido dele, ou o registra sozinho. */
 export async function ligarResultado(
@@ -166,12 +166,12 @@ export async function ligarResultado(
       { p_pedido: pedidoId, p_documento: documentoId },
       "O arquivo chegou à família, mas não consegui ligar ao exame. Tente de novo.",
     );
-    return r ?? { pedidoId };
+    return r ?? { pedidoId, documentoId };
   }
   const { data, error } = await supabase.rpc("registrar_resultado_avulso", { p_documento: documentoId });
   if (error) return { erro: "O arquivo chegou à família, mas não consegui colocar em Exames. Tente de novo." };
   window.dispatchEvent(new Event(EVENTO_PEDIDOS));
-  return { pedidoId: data as string };
+  return { pedidoId: data as string, documentoId };
 }
 
 /** Envia a foto ou o PDF do resultado (com ou sem pedido). */
