@@ -19,6 +19,7 @@ import {
 import { COLUNAS_REMEDIO, descreverAgenda, emUso, hojeBR, somarDias, type Remedio } from "@/lib/medicacao";
 import type { ResumoConsulta } from "@/lib/ai/schemas";
 import { cn } from "@/lib/cn";
+import { diaBR } from "@/lib/data-br";
 
 type Tela = "inicio" | "contar" | "volta" | "quem" | "mostrar" | "documentos" | "perguntas" | "foto" | "anterior";
 
@@ -483,7 +484,7 @@ function Mostrar({ idosoId, nome }: { idosoId: string; nome: string }) {
             .filter((r) => emUso(r, hojeBR()))
             .map((r) => `${[r.nome, r.dosagem].filter(Boolean).join(" ")} · ${descreverAgenda(r)}`),
         ],
-        [`Queixas dos últimos ${DIAS_DE_QUEIXAS} dias`, (s.data ?? []).map((x) => `${dataCurta((x.data as string).slice(0, 10))}: ${x.descricao}`)],
+        [`Queixas dos últimos ${DIAS_DE_QUEIXAS} dias`, (s.data ?? []).map((x) => `${dataCurta(diaBR(x.data as string))}: ${x.descricao}`)],
       ]);
     })();
     return () => {

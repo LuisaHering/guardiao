@@ -6,6 +6,7 @@ import { Visao360Schema } from "@/lib/ai/schemas";
 import { fmt, posicaoNaFaixa, rotuloPosicao } from "@/lib/tendencia";
 import { COLUNAS_REMEDIO, descreverAgenda, type Remedio } from "@/lib/medicacao";
 import { FILTRO_RELATO } from "@/lib/diario";
+import { dataBR, diaBR } from "@/lib/data-br";
 
 // A IA pode levar quase um minuto; sem isso a Vercel corta a funcao em 10 s.
 export const maxDuration = 60;
@@ -13,9 +14,9 @@ export const maxDuration = 60;
 // Com menos registros que isso, nao ha panorama a sintetizar: nem chamo a IA.
 const MINIMO_REGISTROS = 3;
 
-const dia = (iso: string) => iso.slice(0, 10);
+const dia = diaBR;
 const desde = (dias: number) => new Date(Date.now() - dias * 86_400_000).toISOString();
-const dataBr = (iso: string) => dia(iso).split("-").reverse().join("/");
+const dataBr = dataBR;
 
 const PAPEL: Record<string, string> = {
   idoso: "titular",

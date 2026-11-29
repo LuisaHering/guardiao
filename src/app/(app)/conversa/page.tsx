@@ -10,6 +10,7 @@ import { MARCA_ERRO } from "@/lib/chat-marca";
 import { gravarProposta } from "@/lib/ingestao";
 import { rotuloHorario } from "@/lib/medicacao";
 import { ROTULO_TIPO, type DadosProposta, type Proposta } from "@/lib/propostas";
+import { dataBR } from "@/lib/data-br";
 
 type Conversa = {
   id: string;
@@ -28,7 +29,7 @@ type Mensagem = {
 };
 
 function dataBr(iso: string | null) {
-  return iso ? iso.slice(0, 10).split("-").reverse().join("/") : "";
+  return iso ? dataBR(iso) : "";
 }
 
 function rotuloConversa(c: Conversa) {

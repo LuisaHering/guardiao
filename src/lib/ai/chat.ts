@@ -21,6 +21,7 @@ import {
 import { MODELO as MODELO_CLAUDE } from "@/lib/ai/claude";
 import { provedorAtual } from "@/lib/ai/ia";
 import { FILTRO_RELATO } from "@/lib/diario";
+import { dataBR, diaBR } from "@/lib/data-br";
 
 // Chat pede resposta imediata: modelo leve e pouco "raciocinio". Medido com esta conta,
 // o gemini-3.5-flash-lite comeca a responder em menos de 1 s; o modelo de extracao
@@ -35,7 +36,7 @@ export function hojeBR(): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
 }
 
-const dia = (iso: string) => iso.slice(0, 10).split("-").reverse().join("/");
+const dia = dataBR;
 
 export type ContextoChat = {
   texto: string;
@@ -64,7 +65,7 @@ export async function montarContexto(
 ): Promise<ContextoChat> {
   const hoje = hojeBR();
   const desde14 = new Date(Date.now() - 14 * 86_400_000).toISOString();
-  const desde7 = new Date(Date.now() - 7 * 86_400_000).toISOString().slice(0, 10);
+  const desde7 = diaBR(new Date(Date.now() - 7 * 86_400_000).toISOString());
   const desde90 = new Date(Date.now() - 90 * 86_400_000).toISOString();
 
   const [

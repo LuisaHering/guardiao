@@ -4,12 +4,13 @@ import { ErroIA, REGRAS_BASE } from "@/lib/ai/comum";
 import { extrair } from "@/lib/ai/ia";
 import { InsightsSchema } from "@/lib/ai/schemas";
 import { FILTRO_RELATO } from "@/lib/diario";
+import { diaBR } from "@/lib/data-br";
 
 const PERIODOS = [30, 60, 90];
 // Com menos registros que isso, qualquer "padrao" seria ruido: nem chamo a IA.
 const MINIMO_REGISTROS = 8;
 
-const dia = (iso: string) => iso.slice(0, 10);
+const dia = diaBR;
 
 // A IA pode levar quase um minuto; sem isso a Vercel corta a funcao em 10 s.
 export const maxDuration = 60;

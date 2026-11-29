@@ -14,6 +14,7 @@ import {
   type Remedio,
 } from "@/lib/medicacao";
 import type { DadosProposta, Proposta } from "@/lib/propostas";
+import { dataBR } from "@/lib/data-br";
 
 export const maxDuration = 60;
 
@@ -105,7 +106,7 @@ export async function POST(req: NextRequest) {
     (abertos ?? []).forEach((s, i) => {
       const r = `S${i + 1}`;
       sintomaPorRotulo.set(r, { id: s.id as string, descricao: s.descricao as string });
-      blocoSintomas += `[${r}] ${s.descricao} (registrado em ${(s.data as string).slice(0, 10).split("-").reverse().join("/")})\n`;
+      blocoSintomas += `[${r}] ${s.descricao} (registrado em ${dataBR(s.data as string)})\n`;
     });
 
     // Rotulos curtos evitam que a IA invente ou erre um UUID.
