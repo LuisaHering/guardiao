@@ -3,7 +3,8 @@ import { exigirMembro, respostaErro } from "@/lib/ai/acesso";
 import { REGRAS_BASE } from "@/lib/ai/comum";
 import { extrair } from "@/lib/ai/ia";
 import { FolhaSchema } from "@/lib/ai/schemas";
-import { COLUNAS_REMEDIO, descreverAgenda, emUso, hojeBR, type Remedio } from "@/lib/medicacao";
+import { descreverAgenda } from "@/lib/medicacao";
+import { carregarFicha } from "@/lib/ficha-saude";
 import type { ConteudoFolha } from "@/lib/folha-cuidado/pdf";
 
 // A IA pode levar quase um minuto; sem isso a Vercel corta a funcao em 10 s.
@@ -30,9 +31,7 @@ export async function POST(req: NextRequest) {
       { data: ficha },
       { data: prefs },
       { data: mems },
-      { data: alergias },
-      { data: condicoes },
-      { data: meds },
+      saude,
       { data: contatos },
     ] = await Promise.all([
       supabase.from("idoso").select("nome, como_chamar").eq("id", id).single(),
@@ -48,11 +47,14 @@ export async function POST(req: NextRequest) {
         .eq("idoso_id", id)
         .eq("confirmado", true)
         .is("deleted_at", null),
-      supabase.from("alergia").select("substancia, reacao, gravidade").eq("idoso_id", id).is("deleted_at", null),
-      supabase.from("condicao").select("nome").eq("idoso_id", id).eq("ativa", true).is("deleted_at", null),
-      supabase.from("medicacao").select(COLUNAS_REMEDIO).eq("idoso_id", id).eq("ativo", true).is("deleted_at", null),
+      carregarFicha(supabase, id),
       supabase.from("contato_emergencia").select("nome, telefone, relacao").eq("idoso_id", id).is("deleted_at", null),
     ]);
+
+    // sem a ficha completa não se imprime: "nenhuma alergia" por falha seria perigoso
+    if (saude.falhou) {
+      return Response.json({ erro: "Não consegui carregar os dados de saúde. Tente de novo." }, { status: 500 });
+    }
 
     const geradoEm = new Date().toISOString();
     const totalItens = (prefs?.length ?? 0) + (mems?.length ?? 0);
@@ -99,15 +101,13 @@ Voce monta uma folha PRATICA de cuidado para quem cuida de uma pessoa idosa (cui
       ia,
       // Fatos de seguranca: do banco, sem passar pela IA.
       fatos: {
-        alergias: (alergias ?? []) as ConteudoFolha["fatos"]["alergias"],
-        condicoes: (condicoes ?? []).map((c) => c.nome as string),
-        medicacoes: ((meds ?? []) as unknown as Remedio[])
-          .filter((m) => emUso(m, hojeBR()))
-          .map((m) => ({
-            nome: m.nome,
-            dosagem: m.dosagem,
-            instrucoes: [descreverAgenda(m), m.instrucoes].filter(Boolean).join(" · "),
-          })),
+        alergias: saude.alergias,
+        condicoes: saude.condicoes.map((c) => c.nome),
+        medicacoes: saude.remedios.map((m) => ({
+          nome: m.nome,
+          dosagem: m.dosagem,
+          instrucoes: [descreverAgenda(m), m.instrucoes].filter(Boolean).join(" · "),
+        })),
         contatos: (contatos ?? []) as ConteudoFolha["fatos"]["contatos"],
       },
       fontes: [...new Set(autorIds.map((a) => nomePorId.get(a)).filter(Boolean))] as string[],

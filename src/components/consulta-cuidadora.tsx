@@ -16,7 +16,8 @@ import {
   EVENTO_CONSULTA,
   type ConsultaDoDia,
 } from "@/lib/consulta";
-import { COLUNAS_REMEDIO, descreverAgenda, emUso, hojeBR, somarDias, type Remedio } from "@/lib/medicacao";
+import { descreverAgenda, hojeBR, somarDias } from "@/lib/medicacao";
+import { carregarFicha, textoDaAlergia } from "@/lib/ficha-saude";
 import type { ResumoConsulta } from "@/lib/ai/schemas";
 import { cn } from "@/lib/cn";
 import { diaBR } from "@/lib/data-br";
@@ -457,10 +458,8 @@ function Mostrar({ idosoId, nome }: { idosoId: string; nome: string }) {
     let cancelado = false;
     (async () => {
       const supabase = createClient();
-      const [a, c, m, s] = await Promise.all([
-        supabase.from("alergia").select("substancia, reacao").eq("idoso_id", idosoId).is("deleted_at", null),
-        supabase.from("condicao").select("nome").eq("idoso_id", idosoId).eq("ativa", true).is("deleted_at", null),
-        supabase.from("medicacao").select(COLUNAS_REMEDIO).eq("idoso_id", idosoId).eq("ativo", true).is("deleted_at", null).order("nome"),
+      const [ficha, s] = await Promise.all([
+        carregarFicha(supabase, idosoId),
         supabase
           .from("sintoma")
           .select("data, descricao")
@@ -471,19 +470,14 @@ function Mostrar({ idosoId, nome }: { idosoId: string; nome: string }) {
           .limit(200),
       ]);
       if (cancelado) return;
-      if (a.error || c.error || m.error || s.error) {
+      if (ficha.falhou || s.error) {
         setFalhou(true);
         return;
       }
       setBlocos([
-        ["Alergias", (a.data ?? []).map((x) => `${x.substancia}${x.reacao ? ` (${x.reacao})` : ""}`)],
-        ["Doenças", (c.data ?? []).map((x) => x.nome as string)],
-        [
-          "Remédios em uso",
-          ((m.data ?? []) as unknown as Remedio[])
-            .filter((r) => emUso(r, hojeBR()))
-            .map((r) => `${[r.nome, r.dosagem].filter(Boolean).join(" ")} · ${descreverAgenda(r)}`),
-        ],
+        ["Alergias", ficha.alergias.map(textoDaAlergia)],
+        ["Doenças", ficha.condicoes.map((x) => x.nome)],
+        ["Remédios em uso", ficha.remedios.map((r) => `${[r.nome, r.dosagem].filter(Boolean).join(" ")} · ${descreverAgenda(r)}`)],
         [`Queixas dos últimos ${DIAS_DE_QUEIXAS} dias`, (s.data ?? []).map((x) => `${dataCurta(diaBR(x.data as string))}: ${x.descricao}`)],
       ]);
     })();

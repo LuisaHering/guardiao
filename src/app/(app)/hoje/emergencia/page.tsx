@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { useRole } from "@/lib/role-context";
-import { emUso, hojeBR, type Remedio, COLUNAS_REMEDIO } from "@/lib/medicacao";
+import { carregarFicha, textoDaAlergia } from "@/lib/ficha-saude";
 
 type Contato = { id: string; nome: string; telefone: string | null; relacao: string | null };
 
@@ -33,26 +33,22 @@ export default function EmergenciaCuidadoraPage() {
     if (!idosoId) return;
     let cancelado = false;
     (async () => {
-      const [c, a, co, m, i] = await Promise.all([
+      const [c, ficha, i] = await Promise.all([
         supabase.from("contato_emergencia").select("id, nome, telefone, relacao").eq("idoso_id", idosoId).is("deleted_at", null),
-        supabase.from("alergia").select("substancia").eq("idoso_id", idosoId).is("deleted_at", null),
-        supabase.from("condicao").select("nome").eq("idoso_id", idosoId).eq("ativa", true).is("deleted_at", null),
-        supabase.from("medicacao").select(COLUNAS_REMEDIO).eq("idoso_id", idosoId).eq("ativo", true).is("deleted_at", null),
+        carregarFicha(supabase, idosoId),
         supabase.from("idoso").select("tipo_sanguineo").eq("id", idosoId).single(),
       ]);
       if (cancelado) return;
       // Em emergência, uma falha não pode parecer "sem alergias".
-      if (c.error || a.error || co.error || m.error) {
+      if (c.error || ficha.falhou) {
         setFalhou(true);
         return;
       }
       setDados({
         contatos: (c.data ?? []) as Contato[],
-        alergias: (a.data ?? []).map((x) => x.substancia as string),
-        condicoes: (co.data ?? []).map((x) => x.nome as string),
-        remedios: ((m.data ?? []) as unknown as Remedio[])
-          .filter((r) => emUso(r, hojeBR()))
-          .map((r) => [r.nome, r.dosagem].filter(Boolean).join(" ")),
+        alergias: ficha.alergias.map(textoDaAlergia),
+        condicoes: ficha.condicoes.map((x) => x.nome),
+        remedios: ficha.remedios.map((r) => [r.nome, r.dosagem].filter(Boolean).join(" ")),
         sangue: (i.data?.tipo_sanguineo as string | null) ?? null,
       });
     })();

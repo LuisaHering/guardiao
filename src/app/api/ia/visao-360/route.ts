@@ -4,7 +4,8 @@ import { REGRAS_BASE } from "@/lib/ai/comum";
 import { extrair } from "@/lib/ai/ia";
 import { Visao360Schema } from "@/lib/ai/schemas";
 import { fmt, posicaoNaFaixa, rotuloPosicao } from "@/lib/tendencia";
-import { COLUNAS_REMEDIO, descreverAgenda, type Remedio } from "@/lib/medicacao";
+import { descreverAgenda } from "@/lib/medicacao";
+import { carregarFicha } from "@/lib/ficha-saude";
 import { FILTRO_RELATO } from "@/lib/diario";
 import { dataBR, diaBR } from "@/lib/data-br";
 
@@ -32,9 +33,7 @@ export async function POST(req: NextRequest) {
 
     const [
       { data: ficha },
-      { data: condicoes },
-      { data: alergias },
-      { data: meds },
+      saude,
       { data: sintomas },
       { data: diario },
       { data: humores },
@@ -49,9 +48,7 @@ export async function POST(req: NextRequest) {
         .select("nome, como_chamar, data_nascimento, tipo_sanguineo, observacoes")
         .eq("id", id)
         .single(),
-      supabase.from("condicao").select("nome, desde").eq("idoso_id", id).eq("ativa", true).is("deleted_at", null),
-      supabase.from("alergia").select("substancia, reacao, gravidade").eq("idoso_id", id).is("deleted_at", null),
-      supabase.from("medicacao").select(COLUNAS_REMEDIO).eq("idoso_id", id).eq("ativo", true).is("deleted_at", null),
+      carregarFicha(supabase, id),
       supabase
         .from("sintoma")
         .select("data, descricao, gravidade, duracao_declarada, autor_id, origem, resolvido_em")
@@ -102,6 +99,12 @@ export async function POST(req: NextRequest) {
       supabase.from("item_pauta").select("id").eq("idoso_id", id).is("resolvido_em", null).is("deleted_at", null),
     ]);
 
+    // sem a ficha, o panorama diria que não há alergia ou remédio: melhor não gerar
+    if (saude.falhou) {
+      return Response.json({ erro: "Não consegui carregar os dados de saúde. Tente de novo." }, { status: 500 });
+    }
+    const { condicoes, alergias, remedios: meds } = saude;
+
     // Quem registrou o que: sem isso a IA nao consegue mostrar relatos de pessoas diferentes.
     const ids = [...new Set((vinculos ?? []).map((v) => v.usuario_id as string))];
     const { data: usuarios } = ids.length
@@ -119,7 +122,7 @@ export async function POST(req: NextRequest) {
     };
 
     // Adesao: contagem por remedio, sem tratar ausencia de registro como dose perdida.
-    const medIds = (meds ?? []).map((m) => m.id as string);
+    const medIds = meds.map((m) => m.id);
     let registros: { data: string; medicacao_id: string; status: string; motivo: string | null }[] = [];
     if (medIds.length) {
       const { data } = await supabase
@@ -161,29 +164,29 @@ export async function POST(req: NextRequest) {
     if (ficha?.data_nascimento) linhas.push(`Nascimento: ${dataBr(ficha.data_nascimento)}`);
     if (ficha?.tipo_sanguineo) linhas.push(`Tipo sanguíneo: ${ficha.tipo_sanguineo}`);
     if (ficha?.observacoes) linhas.push(`Observacoes do perfil: ${ficha.observacoes}`);
-    linhas.push(`Condicoes ativas: ${(condicoes ?? []).map((c) => c.nome).join("; ") || "nenhuma registrada"}`);
+    linhas.push(`Condicoes ativas: ${condicoes.map((c) => c.nome).join("; ") || "nenhuma registrada"}`);
     linhas.push(
       `Alergias: ${
-        (alergias ?? [])
+        alergias
           .map((a) => `${a.substancia}${a.gravidade ? ` (${a.gravidade})` : ""}${a.reacao ? `, ${a.reacao}` : ""}`)
           .join("; ") || "nenhuma registrada"
       }`,
     );
 
     linhas.push("", "## Medicacao ativa");
-    for (const m of meds ?? []) {
+    for (const m of meds) {
       const regs = registros.filter((r) => r.medicacao_id === m.id);
       const dadas = regs.filter((r) => r.status === "dada").length;
       const nao = regs.filter((r) => r.status === "nao_dada");
       const ultimo = regs.length ? regs[regs.length - 1].data : null;
       for (const r of regs) datas.add(r.data);
       linhas.push(
-        `- ${m.nome}${m.dosagem ? ` ${m.dosagem}` : ""}${m.instrucoes ? ` | ${m.instrucoes}` : ""} | agenda: ${descreverAgenda(m as unknown as Remedio)} | ultimos 14 dias: ${regs.length} registro(s), ${dadas} dada(s), ${nao.length} nao dada(s)${
+        `- ${m.nome}${m.dosagem ? ` ${m.dosagem}` : ""}${m.instrucoes ? ` | ${m.instrucoes}` : ""} | agenda: ${descreverAgenda(m)} | ultimos 14 dias: ${regs.length} registro(s), ${dadas} dada(s), ${nao.length} nao dada(s)${
           nao.length ? ` (motivos: ${nao.map((r) => `${r.data} ${r.motivo ?? "sem motivo"}`).join("; ")})` : ""
         }${ultimo ? ` | ultimo registro em ${ultimo}` : " | nenhum registro nos ultimos 14 dias"}`,
       );
     }
-    if (!(meds ?? []).length) linhas.push("(nenhum remedio ativo)");
+    if (!meds.length) linhas.push("(nenhum remedio ativo)");
 
     linhas.push("", "## Sintomas (ultimos 30 dias, com quem registrou)");
     for (const s of sintomas ?? []) {

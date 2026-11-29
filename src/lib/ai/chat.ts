@@ -9,19 +9,18 @@ import { GoogleGenAI } from "@google/genai";
 import { ErroIA, iaIndisponivel } from "@/lib/ai/comum";
 import {
   COLUNAS_DOSE,
-  COLUNAS_REMEDIO,
   descreverAgenda,
   dosesDoDia,
   horaBR,
   jaChegou,
   rotuloHorario,
   type RegistroDose,
-  type Remedio,
 } from "@/lib/medicacao";
 import { MODELO as MODELO_CLAUDE } from "@/lib/ai/claude";
 import { provedorAtual } from "@/lib/ai/ia";
 import { FILTRO_RELATO } from "@/lib/diario";
 import { dataBR, diaBR } from "@/lib/data-br";
+import { carregarFicha, textoDaAlergia } from "@/lib/ficha-saude";
 
 // Chat pede resposta imediata: modelo leve e pouco "raciocinio". Medido com esta conta,
 // o gemini-3.5-flash-lite comeca a responder em menos de 1 s; o modelo de extracao
@@ -70,9 +69,7 @@ export async function montarContexto(
 
   const [
     { data: ficha },
-    { data: condicoes },
-    { data: alergias },
-    { data: meds },
+    saude,
     { data: prefs },
     { data: mems },
     { data: diario },
@@ -88,9 +85,7 @@ export async function montarContexto(
       .select("nome, como_chamar, data_nascimento, observacoes, tratamento")
       .eq("id", idosoId)
       .single(),
-    supabase.from("condicao").select("nome, desde").eq("idoso_id", idosoId).eq("ativa", true).is("deleted_at", null),
-    supabase.from("alergia").select("substancia, reacao").eq("idoso_id", idosoId).is("deleted_at", null),
-    supabase.from("medicacao").select(COLUNAS_REMEDIO).eq("idoso_id", idosoId).eq("ativo", true).is("deleted_at", null),
+    carregarFicha(supabase, idosoId, hoje),
     supabase
       .from("preferencia")
       .select("categoria, chave, valor")
@@ -162,7 +157,9 @@ export async function montarContexto(
       .limit(3),
   ]);
 
-  const remedios = (meds ?? []) as unknown as Remedio[];
+  // sem a ficha, a IA poderia dizer que não há alergia: melhor não responder
+  if (saude.falhou) throw new Error("não consegui carregar a ficha de saúde");
+  const { condicoes, alergias, remedios } = saude;
   const ids = remedios.map((m) => m.id);
   const nomeDe = new Map(remedios.map((m) => [m.id, m.nome]));
   const { data: regs } = ids.length
@@ -203,10 +200,8 @@ export async function montarContexto(
     `Pessoa cuidada: ${ficha?.nome ?? "?"}${ficha?.como_chamar ? ` (gosta de ser chamado(a) de ${ficha.como_chamar})` : ""}${idade !== null ? `, ${idade} anos` : ""}.`,
   );
   if (ficha?.observacoes) linhas.push(`Observações do cadastro: ${corta(ficha.observacoes as string)}`);
-  if (condicoes?.length) linhas.push(`Condições: ${condicoes.map((c) => c.nome).join("; ")}.`);
-  if (alergias?.length) {
-    linhas.push(`Alergias: ${alergias.map((a) => `${a.substancia}${a.reacao ? ` (${a.reacao})` : ""}`).join("; ")}.`);
-  }
+  if (condicoes.length) linhas.push(`Condições: ${condicoes.map((c) => c.nome).join("; ")}.`);
+  if (alergias.length) linhas.push(`Alergias: ${alergias.map(textoDaAlergia).join("; ")}.`);
   if (remedios.length) {
     linhas.push(
       "Medicação ativa:\n" +

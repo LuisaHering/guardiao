@@ -165,6 +165,13 @@ Muda o destino: o áudio de quem cuida vai direto para a consulta de hoje; o da 
 formulário "Registrar consulta que já foi" ser salvo, e uma faixa no alto leva de volta a ele ou
 permite descartar. Recarregar ou fechar a página pede confirmação enquanto houver áudio não salvo.
 
+**A ficha de saúde é montada num lugar só** (`lib/ficha-saude.ts`): alergias (com a reação),
+doenças e remédios **em uso no dia** (ativos, já começados e não encerrados). Usam a mesma função a
+emergência de quem cuida, "Mostrar ao médico", a folha de cuidado, a Visão 360 e a conversa com a
+IA. Se a leitura falhar, nenhuma delas trata isso como "não há alergia". A página pública do QR é
+uma função do banco e repete a regra de remédio em uso, testada em
+`20261129170000_qr_so_remedio_em_uso.sql` com os mesmos casos do teste do aplicativo.
+
 ## Remédios: agenda e confirmação
 
 Cada remédio tem frequência (todo dia, dias da semana, a cada tantos dias, todo mês ou a cada

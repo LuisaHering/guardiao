@@ -335,6 +335,17 @@ test("escolher o primeiro dia move o último junto", () => {
   assert.equal(aplicarInicio(agendaDe({}), "2026-12-05", { dias: 7 }).fim, "2026-12-11");
 });
 
+test("em uso: os mesmos casos testados na função do QR, no banco", () => {
+  const hoje = "2026-11-29";
+  const r = (extra) => ({ ...agendaDe({ frequencia: "diaria", inicio: "2026-11-24" }), ativo: true, ...extra });
+  assert.equal(emUso(r({}), hoje), true);
+  assert.equal(emUso(r({ fim: hoje }), hoje), true, "termina hoje");
+  assert.equal(emUso(r({ fim: "2026-11-28" }), hoje), false, "terminado");
+  assert.equal(emUso(r({ inicio: "2026-11-30" }), hoje), false, "começa amanhã");
+  assert.equal(emUso(r({ frequencia: "mensal", inicio: "2026-12-09" }), hoje), true, "mensal com a próxima à frente");
+  assert.equal(emUso(r({ ativo: false }), hoje), false, "suspenso");
+});
+
 const { perguntasDoRemedio } = await import("../src/lib/medicacao.ts");
 
 test("conferência: remédio de todo dia confere tudo o que vai para a lista", () => {
