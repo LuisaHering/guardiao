@@ -238,7 +238,8 @@ Para quem tem papel de familiar, o painel responde nesta ordem: **como a pessoa 
 recente da semana ao lado do humor de hoje e, no rodapé do mesmo cartão, três números: remédios de
 hoje, se o dia foi contado e o próximo exame ou consulta com data), **o que precisa de você** (só aparece
 quando há algo) e **o que aconteceu** nos últimos 7 dias. O **resumo da IA** fica em um quadro próprio, abaixo do primeiro
-cartão; um panorama antigo, sem o resumo curto, mostra só o link para a visão 360. Remédios da semana, exames fora da faixa,
+cartão; num panorama sem o resumo curto, aparecem as duas primeiras frases do resumo completo, com o link
+"ler o resto na visão 360". Remédios da semana, exames fora da faixa,
 tarefas, pauta e perfil ficam em "Acompanhamento", recolhido. Cada informação aparece uma vez só.
 O painel da própria pessoa cuidada não mudou.
 
@@ -288,10 +289,11 @@ mudam as frases de aviso e a foto: a família também pode escolher uma já tira
 
 Marcando **Doente** ou **Com dor**, aparece mais uma pergunta ("o que está sentindo ou onde
 dói?"), com o lembrete de ligar 192 se for grave. A resposta é guardada também como **sintoma**,
-para aparecer nas queixas dos últimos 60 dias da tela Vamos ao médico, e o **administrador é
-avisado** (quando não é ele quem registra). Remover a entrada do diário remove junto o humor, o
-sintoma e o aviso não lido. Tudo é salvo por uma função do banco, testada em
-`20261125250000_contar_como_foi_o_dia.sql`.
+para aparecer nas queixas dos últimos 60 dias da tela Vamos ao médico, e a **família é avisada**:
+todos os familiares, menos quem contou, como no sintoma. Remover a entrada do diário remove junto
+o humor, o sintoma e o aviso não lido. Tudo é salvo por uma função do banco, testada em
+`20261125250000_contar_como_foi_o_dia.sql` e, quanto a quem é avisado, em
+`20261129160000_queixa_avisa_a_familia.sql`.
 
 A conversa com a IA continua no menu; só deixou de ser o destino desse item.
 
@@ -305,7 +307,7 @@ quando é forte.
 
 **Um sintoma anotado avisa a família**: todos os familiares, menos quem anotou, em qualquer
 caminho (esta tela ou a conversa). Com força "Forte" ou "Muito forte" o aviso é urgente. A queixa
-do relato do dia continua com o próprio aviso, só ao administrador, sem um segundo. Remover o
+do relato do dia tem o próprio aviso, para as mesmas pessoas, sem um segundo. Remover o
 sintoma tira o aviso não lido. É um gatilho no banco, testado em
 `20261129150000_sintoma_avisa_a_familia.sql`. O aviso aparece quando a pessoa abre o aplicativo,
 sem notificação com o celular fechado.
@@ -326,6 +328,8 @@ regras de quem vê são as do diário: os membros do vínculo.
   botão.
 - No diário, as fotos já guardadas no dia aparecem junto do campo de foto, para ninguém enviar
   a mesma de novo.
+- No Diário, quando já há foto no dia, o botão **"Adicionar foto"** guarda outra. É o mesmo
+  componente da tela Hoje.
 - "Remover" no diário esconde a foto no aplicativo; o arquivo não é apagado do armazenamento.
 
 Em "Quando precisar", o atalho "Foto de um papel" abre o mesmo envio de Documentos, com as mesmas

@@ -14,6 +14,7 @@ import { ExamesForaDaFaixa } from "@/components/exames-fora-da-faixa";
 import { ResumoTarefas } from "@/components/resumo-tarefas";
 import { CompletudePerfil } from "@/components/completude-perfil";
 import { IACarregando } from "@/components/ia-carregando";
+import { resumoDoPainel } from "@/lib/resumo-curto";
 import { FILTRO_RELATO, humorDaEntrada, linksDasFotos, queixaDaEntrada, type LigadosAEntrada } from "@/lib/diario";
 import { COLUNAS_DOSE, COLUNAS_REMEDIO, hojeBR, resumoDoDia, somarDias, type RegistroDose, type Remedio } from "@/lib/medicacao";
 import {
@@ -35,8 +36,7 @@ import { cn } from "@/lib/cn";
 const DIAS = 7;
 const PRIMEIRAS = 8;
 
-/** texto = null: o panorama é antigo e ainda não tem o resumo curto */
-type Resumo = { texto: string | null; geradoEm: string };
+type Resumo = { texto: string | null; soOComeco: boolean; geradoEm: string };
 
 type Dados = {
   novidades: Novidade[];
@@ -194,8 +194,8 @@ async function carregar(idosoId: string, clinico: boolean): Promise<Dados> {
   const ultima = visao.data?.[0];
   if (ultima?.conteudo) {
     try {
-      const c = JSON.parse(ultima.conteudo as string) as { destaque?: string };
-      resumo = { texto: c.destaque || null, geradoEm: ultima.gerado_em as string };
+      const c = JSON.parse(ultima.conteudo as string) as { destaque?: string; resumo?: string };
+      resumo = { ...resumoDoPainel(c), geradoEm: ultima.gerado_em as string };
     } catch {
       resumo = null;
     }
@@ -417,15 +417,13 @@ function ResumoDaIA({
       {resumo?.texto ? (
         <p className="text-base text-ink">{resumo.texto}</p>
       ) : (
-        !atualizando && (
-          <p className="text-sm text-subtle">
-            {resumo ? "O resumo curto aparece na próxima atualização." : "Ainda não há resumo."}
-          </p>
-        )
+        !atualizando && <p className="text-sm text-subtle">Ainda não há resumo.</p>
       )}
       <p className="text-xs text-subtle">
         {resumo ? `Feito ${quandoFoi(resumo.geradoEm, hoje)} · ` : ""}
-        <Link href="/visao-360" className={link}>{resumo ? "ver visão 360" : "Gerar na visão 360"}</Link>
+        <Link href="/visao-360" className={link}>
+          {!resumo ? "Gerar na visão 360" : resumo.soOComeco ? "ler o resto na visão 360" : "ver visão 360"}
+        </Link>
       </p>
       {admin && !automatica && (
         <p className="text-xs text-subtle">
