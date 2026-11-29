@@ -214,14 +214,15 @@ export default function TendenciasPage() {
         </>
       )}
 
-      {membership.role !== "cuidador" && analitos.length >= 2 && (
+      {membership.role !== "cuidador" && idosoId && (
         <JuntarNomes
+          idosoId={idosoId}
           analitos={analitos}
-          onJuntou={async (_some, fica) => {
-            // Mostra o gráfico que ficou, lido de novo com os resultados juntos.
+          onMudou={async (mostrar) => {
+            // O gráfico é lido de novo, com os resultados no lugar novo.
             setSelecionado("");
             await carregarAnalitos();
-            setSelecionado(fica);
+            setSelecionado(mostrar);
           }}
         />
       )}

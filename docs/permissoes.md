@@ -375,9 +375,14 @@ gráfico vai e permite mudar antes de guardar: escolher um item já guardado (s�
 ou que o aplicativo sabe converter) ou dizer que é um item novo. A IA sugere a ligação; nada é
 ligado sem a pessoa ver. O que já ficou repetido é juntado em **Tendências** ("O mesmo item aparece
 duas vezes?"), só entre nomes de mesma unidade, mostrando quantos resultados mudam.
-**Limites:** juntar não pode ser desfeito, e ter a mesma unidade não prova que sejam o mesmo exame
-(colesterol e glicose usam mg/dL): a decisão é de quem junta. Quando quem cuida confere os valores,
-a escolha do gráfico não aparece.
+**Desfazer.** Cada junção anota o que mudou de lugar e pode ser desfeita ali mesmo: os resultados
+voltam ao nome antigo, inclusive versões corrigidas depois. O que foi guardado depois da junção fica
+no nome que ficou. Juntadas em corrente, desfaz-se a mais recente primeiro, e não dá para desfazer
+se já existir outro item com o nome antigo. Só a família junta e desfaz, também no banco. Testado em
+`20261129130000_desfazer_juncao.sql`.
+**Limites:** junções anteriores a 29/11/2026 não podem ser desfeitas; ter a mesma unidade não prova
+que sejam o mesmo exame (colesterol e glicose usam mg/dL), e a decisão é de quem junta. Quando quem
+cuida confere os valores, a escolha do gráfico não aparece.
 
 **Arquivo repetido.** Antes de enviar um papel, o aplicativo avisa se o mesmo arquivo já está lá,
 dizendo o tipo, o dia, a hora e quem enviou, e quem envia decide. A comparação usa um resumo do
