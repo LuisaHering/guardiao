@@ -10,7 +10,7 @@ import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui";
 import { useRole } from "@/lib/role-context";
 import { fraseDeAviso } from "@/lib/aviso-familia";
-import { estaMal, HUMORES, prepararFotoDoDia, subirFotoDoDia, textoDoHumor } from "@/lib/diario";
+import { estaMal, HUMORES, lembretesDeFoto, prepararFotoDoDia, subirFotoDoDia, textoDoHumor } from "@/lib/diario";
 import { cn } from "@/lib/cn";
 
 type Passo = "alimentacao" | "sono" | "humor" | "queixa" | "mais" | "foto" | "conferir" | "pronto";
@@ -84,16 +84,9 @@ export function ContarODia({ idosoId, nome, temFotoHoje, fotosDeHoje, onSalvo }:
   // O que a pessoa cuidada não gosta que envolva foto aparece antes de fotografar.
   useEffect(() => {
     let cancelado = false;
-    (async () => {
-      const { data } = await createClient()
-        .from("preferencia")
-        .select("chave, valor")
-        .eq("idoso_id", idosoId)
-        .eq("categoria", "incomoda")
-        .is("deleted_at", null)
-        .or("chave.ilike.*foto*,valor.ilike.*foto*");
-      if (!cancelado) setLembretes((data ?? []).map((p) => [p.chave, p.valor].filter(Boolean).join(": ")));
-    })();
+    lembretesDeFoto(createClient(), idosoId).then((l) => {
+      if (!cancelado) setLembretes(l);
+    });
     return () => {
       cancelado = true;
     };

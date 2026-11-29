@@ -9,7 +9,7 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { useRole } from "@/lib/role-context";
 import { Button, Input } from "@/components/ui";
-import { LIMITE_LEGENDA, prepararFotoDoDia, subirFotoDoDia } from "@/lib/diario";
+import { LIMITE_LEGENDA, lembretesDeFoto, prepararFotoDoDia, subirFotoDoDia } from "@/lib/diario";
 import { hojeBR } from "@/lib/medicacao";
 
 type Rascunho = { foto: Blob; previa: string };
@@ -42,7 +42,7 @@ export function FotoDoDia({ idosoId, nome, recarga, noDiario, aoGuardar }: Props
   useEffect(() => {
     let cancelado = false;
     (async () => {
-      const [{ count }, { data: prefs }] = await Promise.all([
+      const [{ count }, avisos] = await Promise.all([
         supabase
           .from("entrada_diario")
           .select("id", { count: "exact", head: true })
@@ -50,17 +50,11 @@ export function FotoDoDia({ idosoId, nome, recarga, noDiario, aoGuardar }: Props
           .is("deleted_at", null)
           .not("foto_url", "is", null)
           .gte("data", `${hoje}T00:00:00-03:00`),
-        supabase
-          .from("preferencia")
-          .select("chave, valor")
-          .eq("idoso_id", idosoId)
-          .eq("categoria", "incomoda")
-          .is("deleted_at", null)
-          .or("chave.ilike.*foto*,valor.ilike.*foto*"),
+        lembretesDeFoto(supabase, idosoId),
       ]);
       if (cancelado) return;
       setHojeTem(count ?? 0);
-      setLembretes((prefs ?? []).map((p) => [p.chave, p.valor].filter(Boolean).join(": ")));
+      setLembretes(avisos);
     })();
     return () => {
       cancelado = true;

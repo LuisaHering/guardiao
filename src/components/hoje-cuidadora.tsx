@@ -23,7 +23,7 @@ import {
   type Tarefa,
 } from "@/lib/tarefas";
 import { cn } from "@/lib/cn";
-import { FILTRO_RELATO } from "@/lib/diario";
+import { diaContadoEm, type DiaContado } from "@/lib/diario";
 import { FotoDoDia } from "@/components/foto-do-dia";
 import { COLUNAS_PEDIDO, ordenarPedidos, pendenciaDo, type PedidoExame } from "@/lib/pedidos-exame";
 import {
@@ -32,8 +32,6 @@ import {
   pendenciaDaConsulta,
   type ConsultaMarcar,
 } from "@/lib/consultas-marcar";
-
-type DiaContado = { quando: string; quemId: string | null } | null;
 
 type Dados = {
   remedios: Remedio[];
@@ -169,16 +167,12 @@ export function HojeCuidadora({ primeiroNome }: { primeiroNome: string }) {
     if (!idosoId) return;
     let cancelado = false;
     (async () => {
-      const inicioDoDia = `${hoje}T00:00:00-03:00`;
-      const [{ data: ms }, { data: ts }, { data: diario }, { data: humor }, { data: checkins }, { data: auth }] =
-        await Promise.all([
-          supabase.from("medicacao").select(COLUNAS_REMEDIO).eq("idoso_id", idosoId).eq("ativo", true).is("deleted_at", null),
-          supabase.from("tarefa").select(COLUNAS_TAREFA).eq("idoso_id", idosoId).is("deleted_at", null),
-          supabase.from("entrada_diario").select("autor_id, data").eq("idoso_id", idosoId).is("deleted_at", null).or(FILTRO_RELATO).gte("data", inicioDoDia).order("data").limit(1),
-          supabase.from("humor").select("autor_id, data").eq("idoso_id", idosoId).is("deleted_at", null).gte("data", inicioDoDia).order("data").limit(1),
-          supabase.from("conversa").select("iniciada_por, updated_at").eq("idoso_id", idosoId).eq("tipo", "checkin_diario").eq("data_referencia", hoje).eq("status", "concluida").limit(1),
-          supabase.auth.getUser(),
-        ]);
+      const [{ data: ms }, { data: ts }, diaContado, { data: auth }] = await Promise.all([
+        supabase.from("medicacao").select(COLUNAS_REMEDIO).eq("idoso_id", idosoId).eq("ativo", true).is("deleted_at", null),
+        supabase.from("tarefa").select(COLUNAS_TAREFA).eq("idoso_id", idosoId).is("deleted_at", null),
+        diaContadoEm(supabase, idosoId, hoje),
+        supabase.auth.getUser(),
+      ]);
       const { count: nEsperando } = await supabase
         .from("remedio_pendente")
         .select("id", { count: "exact", head: true })
@@ -205,13 +199,6 @@ export function HojeCuidadora({ primeiroNome }: { primeiroNome: string }) {
           : Promise.resolve({ data: [] }),
       ]);
       const respostas = (rs ?? []) as unknown as RegistroTarefa[];
-
-      const entrada = diario?.[0] ?? humor?.[0];
-      const diaContado: DiaContado = entrada
-        ? { quando: entrada.data as string, quemId: entrada.autor_id as string | null }
-        : checkins?.[0]
-          ? { quando: checkins[0].updated_at as string, quemId: checkins[0].iniciada_por as string | null }
-          : null;
 
       const ids = [...new Set([...respostas.map((r) => r.registrado_por), diaContado?.quemId].filter(Boolean))] as string[];
       const { data: us } = ids.length ? await supabase.from("usuario").select("id, nome").in("id", ids) : { data: [] };

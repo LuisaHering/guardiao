@@ -7,6 +7,38 @@ import { reduzirParaIA } from "@/lib/imagem";
 /** Filtro para `.or()`: só entradas com algum texto sobre o dia. A legenda não conta. */
 export const FILTRO_RELATO = "alimentacao.not.is.null,sono.not.is.null,ocorrencias.not.is.null";
 
+/** Quem contou o dia e quando, ou null se ainda não contaram. */
+export type DiaContado = { quando: string; quemId: string | null } | null;
+
+/**
+ * A regra de "dia contado", para quem cuida e para a família: um relato no diário, o registro
+ * de como a pessoa estava, ou o check-in concluído. Foto sozinha não conta.
+ */
+export async function diaContadoEm(supabase: SupabaseClient, idosoId: string, dia: string): Promise<DiaContado> {
+  const desde = `${dia}T00:00:00-03:00`;
+  const [{ data: relato }, { data: humor }, { data: checkins }] = await Promise.all([
+    supabase.from("entrada_diario").select("autor_id, data").eq("idoso_id", idosoId).is("deleted_at", null).or(FILTRO_RELATO).gte("data", desde).order("data").limit(1),
+    supabase.from("humor").select("autor_id, data").eq("idoso_id", idosoId).is("deleted_at", null).gte("data", desde).order("data").limit(1),
+    supabase.from("conversa").select("iniciada_por, updated_at").eq("idoso_id", idosoId).eq("tipo", "checkin_diario").eq("data_referencia", dia).eq("status", "concluida").limit(1),
+  ]);
+  const registro = relato?.[0] ?? humor?.[0];
+  if (registro) return { quando: registro.data as string, quemId: registro.autor_id as string | null };
+  const checkin = checkins?.[0];
+  return checkin ? { quando: checkin.updated_at as string, quemId: checkin.iniciada_por as string | null } : null;
+}
+
+/** O que a pessoa cuidada não gosta que envolva foto: aparece antes de fotografar. */
+export async function lembretesDeFoto(supabase: SupabaseClient, idosoId: string): Promise<string[]> {
+  const { data } = await supabase
+    .from("preferencia")
+    .select("chave, valor")
+    .eq("idoso_id", idosoId)
+    .eq("categoria", "incomoda")
+    .is("deleted_at", null)
+    .or("chave.ilike.*foto*,valor.ilike.*foto*");
+  return (data ?? []).map((p) => [p.chave, p.valor].filter(Boolean).join(": "));
+}
+
 export const LIMITE_LEGENDA = 200;
 
 /** Como a pessoa estava. Os nomes precisam ser os mesmos aceitos no banco (registrar_dia). */

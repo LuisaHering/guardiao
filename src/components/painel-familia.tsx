@@ -15,7 +15,7 @@ import { ResumoTarefas } from "@/components/resumo-tarefas";
 import { CompletudePerfil } from "@/components/completude-perfil";
 import { IACarregando } from "@/components/ia-carregando";
 import { resumoDoPainel } from "@/lib/resumo-curto";
-import { FILTRO_RELATO, humorDaEntrada, linksDasFotos, queixaDaEntrada, type LigadosAEntrada } from "@/lib/diario";
+import { diaContadoEm, humorDaEntrada, linksDasFotos, queixaDaEntrada, type LigadosAEntrada } from "@/lib/diario";
 import { COLUNAS_DOSE, COLUNAS_REMEDIO, hojeBR, resumoDoDia, somarDias, type RegistroDose, type Remedio } from "@/lib/medicacao";
 import {
   diaDe,
@@ -70,7 +70,7 @@ async function carregar(idosoId: string, clinico: boolean): Promise<Dados> {
   const { data: auth } = await supabase.auth.getUser();
   const eu = auth.user?.id ?? "";
 
-  const [diario, sintomas, meds, tarefas, consultas, exames, pedidos, humores, checkins, visao, idoso, pauta, voltas, paraMarcar] =
+  const [diario, sintomas, meds, tarefas, consultas, exames, pedidos, contado, visao, idoso, pauta, voltas, paraMarcar] =
     await Promise.all([
       supabase
         .from("entrada_diario")
@@ -98,8 +98,7 @@ async function carregar(idosoId: string, clinico: boolean): Promise<Dados> {
         .eq("idoso_id", idosoId)
         .neq("status", "cancelado")
         .limit(100),
-      supabase.from("humor").select("id").eq("idoso_id", idosoId).is("deleted_at", null).gte("data", `${hoje}T00:00:00-03:00`).limit(1),
-      supabase.from("conversa").select("id").eq("idoso_id", idosoId).eq("tipo", "checkin_diario").eq("data_referencia", hoje).eq("status", "concluida").limit(1),
+      diaContadoEm(supabase, idosoId, hoje),
       clinico
         ? supabase.from("visao_360").select("conteudo, gerado_em").eq("idoso_id", idosoId).order("gerado_em", { ascending: false }).limit(1)
         : Promise.resolve({ data: [], error: null }),
@@ -180,16 +179,6 @@ async function carregar(idosoId: string, clinico: boolean): Promise<Dados> {
   const caminhos = [destaque?.foto_url, ...novidades.map((n) => n.foto)].filter(Boolean) as string[];
   const links = await linksDasFotos(supabase, caminhos);
 
-  // "Dia contado" segue a mesma regra da tela de quem cuida: foto sozinha não conta.
-  const { data: relato } = await supabase
-    .from("entrada_diario")
-    .select("id")
-    .eq("idoso_id", idosoId)
-    .is("deleted_at", null)
-    .or(FILTRO_RELATO)
-    .gte("data", `${hoje}T00:00:00-03:00`)
-    .limit(1);
-
   let resumo: Resumo | null = null;
   const ultima = visao.data?.[0];
   if (ultima?.conteudo) {
@@ -220,7 +209,7 @@ async function carregar(idosoId: string, clinico: boolean): Promise<Dados> {
     eu,
     remedios: remedios.filter((m) => m.ativo),
     doses: registros,
-    diaContado: !!(relato?.length || humores.data?.length || checkins.data?.length),
+    diaContado: !!contado,
     proximo: marcados[0] ?? null,
     semMarcar: {
       consultas: (paraMarcar.data ?? []).filter((c) => c.status === "falta_marcar").length,
