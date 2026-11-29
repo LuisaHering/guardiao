@@ -8,6 +8,9 @@ export type Membership = {
   idosoNome?: string;
   /** nome completo: para documentos e identificacao formal */
   idosoNomeCompleto?: string;
+  usuarioId?: string;
+  /** "Hoje eu estou cuidando" (lib/modo-cuidar): `role` e `admin` acima são os da tela */
+  modoCuidar?: { vista: "cuidar" | "familia"; dia: string; real: { role: Role; admin: boolean } };
 };
 
 export type NavItem = {

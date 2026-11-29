@@ -31,7 +31,10 @@ export function SintomaNovo({ idosoId, nome, onSalvo }: { idosoId: string; nome:
   const [erro, setErro] = useState<string | null>(null);
   const [mudou, setMudou] = useState(false);
   const topo = useRef<HTMLDivElement>(null);
-  const quemCuida = useRole()?.role === "cuidador";
+  const membership = useRole();
+  const quemCuida = membership?.role === "cuidador";
+  // alguém da família cuidando hoje continua sendo da família: o aviso vai aos outros
+  const daFamilia = !quemCuida || !!membership?.modoCuidar;
 
   // A cada pergunta a tela vai até ela. Ao abrir, não mexe.
   useEffect(() => {
@@ -80,7 +83,7 @@ export function SintomaNovo({ idosoId, nome, onSalvo }: { idosoId: string; nome:
       <div ref={topo} className={cartao} role="status">
         <p className="text-2xl font-semibold text-success">✓ Pronto, guardado</p>
         <p className="text-lg text-ink">
-          {quemCuida ? "A família foi avisada." : "Os outros familiares recebem um aviso."} O aviso aparece quando abrirem o aplicativo.
+          {daFamilia ? "Se houver outros familiares, eles são avisados." : "A família foi avisada."} O aviso aparece quando abrirem o aplicativo.
         </p>
         {forte && <Urgencia />}
         <Link href="/painel" className="flex min-h-16 items-center justify-center rounded-lg bg-primary text-xl font-medium text-white">
@@ -199,7 +202,7 @@ export function SintomaNovo({ idosoId, nome, onSalvo }: { idosoId: string; nome:
           {linha("Força", rotuloForca(forca))}
           {linha("Há quanto tempo", rotuloDuracao(duracao))}
           <p className="text-base text-subtle">
-            Quando você salvar, {quemCuida ? "a família é avisada" : "os outros familiares são avisados"}.
+            Quando você salvar, {daFamilia ? "os outros familiares são avisados" : "a família é avisada"}.
           </p>
           {erro && <p className="text-base text-danger" role="alert">{erro}</p>}
           <Button variant="primary" disabled={salvando} onClick={salvar} className="h-16 text-xl">

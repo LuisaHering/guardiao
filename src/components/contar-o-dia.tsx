@@ -67,8 +67,10 @@ export function ContarODia({ idosoId, nome, temFotoHoje, fotosDeHoje, onSalvo }:
   const [mudou, setMudou] = useState(false);
   const membership = useRole();
   const quemCuida = membership?.role === "cuidador";
-  // O banco avisa só o administrador, e ninguém quando é ele quem registra.
-  const avisado = membership?.admin ? null : quemCuida ? "família" : "administrador";
+  // O banco avisa só o administrador, e ninguém quando é ele quem registra. Vale o papel de
+  // verdade: alguém da família cuidando hoje continua sendo da família.
+  const adminDeVerdade = membership?.modoCuidar ? membership.modoCuidar.real.admin : !!membership?.admin;
+  const avisado = adminDeVerdade ? null : quemCuida && !membership?.modoCuidar ? "família" : "administrador";
 
   // A cada pergunta a tela vai até ela. Ao abrir, não mexe.
   useEffect(() => {

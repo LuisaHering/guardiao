@@ -10,6 +10,7 @@ import { cn } from "@/lib/cn";
 import { SinoAlertas } from "@/components/sino-alertas";
 import { BoasVindas } from "@/components/boas-vindas";
 import { PopupRevisao } from "@/components/popup-revisao";
+import { ComoDeVerdade, FaixaCuidando } from "@/components/modo-cuidar";
 import { BarraCuidadora } from "@/components/barra-cuidadora";
 import { GravacaoProvider } from "@/components/gravacao";
 import { EVENTO_BOAS_VINDAS } from "@/lib/onboarding";
@@ -91,6 +92,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [menuAberto, setMenuAberto] = useState(false);
   // Quem cuida tem a barra de baixo no celular; o menu completo fica no botão "Mais".
   const comBarra = membership?.role === "cuidador";
+  const rotuloDoPapel = !membership
+    ? ""
+    : membership.modoCuidar?.vista === "cuidar"
+      ? "Familiar · cuidando"
+      : `${roleLabels[membership.role]}${membership.admin ? " · admin" : ""}`;
 
   async function sair() {
     const supabase = createClient();
@@ -113,10 +119,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           {membership && (
             <div className="px-3 text-xs text-subtle">
               <div className="text-ink">{membership.idosoNomeCompleto ?? membership.idosoNome}</div>
-              <div>
-                {roleLabels[membership.role]}
-                {membership.admin ? " · admin" : ""}
-              </div>
+              <div>{rotuloDoPapel}</div>
             </div>
           )}
           <button
@@ -179,13 +182,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 </svg>
               </button>
               <SinoAlertas />
-              <span className="hidden text-xs text-subtle sm:inline">
-                {roleLabels[membership.role]}
-                {membership.admin ? " · admin" : ""}
-              </span>
+              <span className="hidden text-xs text-subtle sm:inline">{rotuloDoPapel}</span>
             </div>
           )}
         </header>
+
+        <FaixaCuidando />
 
         {menuAberto && (
           <div
@@ -197,10 +199,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             {membership && (
               <div className="px-3 text-xs text-subtle">
                 <div className="text-sm text-ink">{membership.idosoNomeCompleto ?? membership.idosoNome}</div>
-                <div>
-                  {roleLabels[membership.role]}
-                  {membership.admin ? " · admin" : ""}
-                </div>
+                <div>{rotuloDoPapel}</div>
               </div>
             )}
             <NavLista items={items} aoNavegar={() => setMenuAberto(false)} />
@@ -220,7 +219,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </main>
       </div>
       {comBarra && <BarraCuidadora menuAberto={menuAberto} onMais={setMenuAberto} />}
-      <PopupRevisao />
+      {/* o que o administrador precisa revisar continua aparecendo, mesmo cuidando */}
+      <ComoDeVerdade>
+        <PopupRevisao />
+      </ComoDeVerdade>
       <BoasVindas />
     </div>
   );

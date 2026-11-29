@@ -258,6 +258,21 @@ da IA. Quem cuida não dispara nem liga. Testado em `20261129090000_visao_360_so
 **Limites:** não há agendamento: se ninguém da família abrir o aplicativo, o resumo fica com a data
 antiga, que aparece na tela. A visão 360 envia à IA o nome e os registros de saúde.
 
+## Hoje eu estou cuidando
+
+Quem é da família pode tocar em **"Hoje eu estou cuidando"**, no painel, e passa a ver o aplicativo
+como quem cuida: a tela Hoje, o menu e a barra de baixo, sem os botões de administrador. Uma faixa
+no alto traz **"Ver como família"** (olha o painel sem terminar; depois, "Voltar a cuidar") e
+**"Terminei"**. Também acaba à meia-noite. Vale **só neste aparelho** e **ninguém é avisado**
+(decisão de 29/11/2026): nada disso vai para o banco.
+
+O modo **só muda a tela**. O papel de verdade continua vindo do banco, que decide o que cada pessoa
+pode fazer; o cookie do modo nunca dá permissão, só escolhe o que aparece (testes em
+`tests/modo-cuidar.test.mjs`). Os registros saem com o nome de quem registrou. Os pop-ups de
+revisão do administrador e a tela de correção continuam funcionando. Os avisos que chegam são os
+do papel de verdade: quem está nesse modo não recebe os textos feitos para quem cuida (como
+"tarefa nova"), mas vê tarefas e remédios na tela Hoje.
+
 ## Contar como foi o dia
 
 Na tela Hoje, o item abre o Diário. Quem cuida responde **uma pergunta por tela**, todas com

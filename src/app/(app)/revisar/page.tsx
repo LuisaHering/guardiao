@@ -8,12 +8,22 @@ import { useRole } from "@/lib/role-context";
 import { SemAcesso } from "@/components/sem-acesso";
 import { CorrigirValores } from "@/components/corrigir-valores";
 import { CorrigirReceita } from "@/components/corrigir-receita";
+import { ComoDeVerdade } from "@/components/modo-cuidar";
 
 type Leitura = Parameters<typeof CorrigirReceita>[0]["leitura"];
 
 type Alvo = { exame: string; leitura?: string } | { receita: Leitura } | { erro: string };
 
 export default function RevisarPage() {
+  // a correção é do administrador, que pode chegar aqui pelo aviso mesmo estando cuidando
+  return (
+    <ComoDeVerdade>
+      <Revisar />
+    </ComoDeVerdade>
+  );
+}
+
+function Revisar() {
   const membership = useRole();
   const idosoId = membership?.idosoId;
   const [alvo, setAlvo] = useState<Alvo | null>(null);

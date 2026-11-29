@@ -1,4 +1,7 @@
+import { cookies } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
+import { aplicarModo, COOKIE_MODO, lerModo } from "@/lib/modo-cuidar";
+import { hojeBR } from "@/lib/medicacao";
 import type { Membership, Role } from "@/lib/roles";
 
 // Carrega o vínculo do usuário logado (papel + admin + idoso).
@@ -24,11 +27,15 @@ export async function getMembership(): Promise<Membership | null> {
   if (!data) return null;
 
   const idoso = data.idoso as unknown as { nome: string; como_chamar: string | null } | null;
-  return {
+  const real = {
     role: data.papel as Role,
     admin: data.admin as boolean,
     idosoId: data.idoso_id as string,
     idosoNome: idoso?.como_chamar?.trim() || idoso?.nome || "",
     idosoNomeCompleto: idoso?.nome ?? "",
+    usuarioId: user.id,
   };
+  const hoje = hojeBR();
+  const guardado = (await cookies()).get(COOKIE_MODO)?.value;
+  return aplicarModo(real, lerModo(guardado, user.id, hoje), hoje);
 }
