@@ -111,7 +111,7 @@ export default function SintomasPage() {
         )}
         {sintomas.map((s) => (
           <Card key={s.id} className="flex flex-col gap-2">
-            <div className="flex items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
               <div className="flex items-center gap-2">
                 {s.gravidade !== null && (
                   <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${corGravidade(s.gravidade)}`}>
