@@ -148,7 +148,8 @@ O aplicativo **não pede nem registra autorização para gravar** (decisão de p
 responsabilidade fica com quem grava.
 
 Entre os apoios da tela, "Mostrar ao médico" reúne alergias, doenças, remédios em uso e as
-queixas dos últimos 60 dias, e "O que perguntar" fica em vermelho enquanto houver pergunta em
+queixas dos últimos 60 dias, "O que perguntar" mostra a pauta em aberto com os detalhes (é também a
+tela do menu de quem cuida, com o mesmo nome) e fica em vermelho enquanto houver pergunta em
 aberto.
 
 Proteções da gravação: a tela é mantida acesa quando o navegador permite; há o aviso "Não

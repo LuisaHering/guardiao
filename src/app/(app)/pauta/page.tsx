@@ -4,6 +4,8 @@ import { useCallback, useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useRole } from "@/lib/role-context";
 import { Badge, Button, Card, Field, Input } from "@/components/ui";
+import { OQuePerguntar } from "@/components/o-que-perguntar";
+import { adicionarNaPauta, marcarNaPauta, removerDaPauta } from "@/lib/pauta";
 
 type Item = {
   id: string;
@@ -31,7 +33,21 @@ function rotuloConsulta(c: Consulta) {
   return `${quem}${c.data ? ` (${data(c.data)})` : ""}`;
 }
 
-export default function PautaPage() {
+/** Quem cuida vê "O que perguntar", a mesma tela de "Vamos ao médico". */
+export default function PaginaDaPauta() {
+  const membership = useRole();
+  if (membership?.role === "cuidador" && membership.idosoId) {
+    return (
+      <div className="mx-auto flex max-w-md flex-col gap-4">
+        <h1 className="text-2xl font-semibold text-ink">O que perguntar</h1>
+        <OQuePerguntar idosoId={membership.idosoId} />
+      </div>
+    );
+  }
+  return <PautaDaFamilia />;
+}
+
+function PautaDaFamilia() {
   const supabase = createClient();
   const membership = useRole();
   const idosoId = membership?.idosoId;
@@ -97,11 +113,7 @@ export default function PautaPage() {
     if (!idosoId || !titulo.trim()) return;
     setErro(null);
     setSalvando(true);
-    const { error } = await supabase.from("item_pauta").insert({
-      idoso_id: idosoId,
-      titulo: titulo.trim(),
-      detalhe: detalhe.trim() || null,
-    });
+    const { error } = await adicionarNaPauta(supabase, idosoId, titulo, detalhe);
     if (error) setErro(error.message);
     else {
       setTitulo("");
@@ -112,36 +124,20 @@ export default function PautaPage() {
   }
 
   async function resolver(id: string) {
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-    await supabase
-      .from("item_pauta")
-      .update({
-        resolvido_em: new Date().toISOString(),
-        resolvido_por: user?.id ?? null,
-        consulta_id: consultaEscolhida || null,
-      })
-      .eq("id", id);
+    await marcarNaPauta(supabase, id, true, consultaEscolhida || null);
     setResolvendo(null);
     setConsultaEscolhida("");
     await carregar();
   }
 
   async function reabrir(id: string) {
-    await supabase
-      .from("item_pauta")
-      .update({ resolvido_em: null, resolvido_por: null, consulta_id: null })
-      .eq("id", id);
+    await marcarNaPauta(supabase, id, false);
     await carregar();
   }
 
   async function remover(id: string) {
     if (!window.confirm("Remover este item da pauta?")) return;
-    await supabase
-      .from("item_pauta")
-      .update({ deleted_at: new Date().toISOString() })
-      .eq("id", id);
+    await removerDaPauta(supabase, id);
     await carregar();
   }
 

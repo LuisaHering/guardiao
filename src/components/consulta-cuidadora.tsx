@@ -9,6 +9,7 @@ import { Button, Input } from "@/components/ui";
 import { useGravacao } from "@/components/gravacao";
 import { DocumentosParaLevar, EnviarFoto } from "@/components/papeis";
 import { ConsultasParaMarcar } from "@/components/consultas-marcar";
+import { OQuePerguntar } from "@/components/o-que-perguntar";
 import {
   COLUNAS_CONSULTA_DIA,
   consultaDeHoje,
@@ -171,7 +172,7 @@ export function ConsultaCuidadora() {
         {tela === "quem" && <Quem idosoId={idosoId} anteriores={anteriores} onPronto={() => seguir()} />}
         {tela === "mostrar" && <Mostrar idosoId={idosoId} nome={membership.idosoNomeCompleto ?? membership.idosoNome ?? ""} />}
         {tela === "documentos" && <DocumentosParaLevar idosoId={idosoId} />}
-        {tela === "perguntas" && <Perguntas idosoId={idosoId} consultaId={hojeC?.id ?? null} />}
+        {tela === "perguntas" && <OQuePerguntar idosoId={idosoId} />}
         {tela === "foto" && <EnviarFoto idosoId={idosoId} />}
         {tela === "anterior" && escolhida && <Detalhe consulta={escolhida} />}
       </div>
@@ -512,95 +513,6 @@ function Mostrar({ idosoId, nome }: { idosoId: string; nome: string }) {
           )}
         </div>
       ))}
-    </div>
-  );
-}
-
-type Pergunta = { id: string; titulo: string; resolvido_em: string | null };
-
-function Perguntas({ idosoId, consultaId }: { idosoId: string; consultaId: string | null }) {
-  const supabase = createClient();
-  const [itens, setItens] = useState<Pergunta[] | null>(null);
-  const [nova, setNova] = useState("");
-  const [erro, setErro] = useState<string | null>(null);
-
-  useEffect(() => {
-    let cancelado = false;
-    (async () => {
-      const { data } = await supabase
-        .from("item_pauta")
-        .select("id, titulo, resolvido_em")
-        .eq("idoso_id", idosoId)
-        .is("resolvido_em", null)
-        .is("deleted_at", null)
-        .order("created_at");
-      if (!cancelado) setItens((data ?? []) as Pergunta[]);
-    })();
-    return () => {
-      cancelado = true;
-    };
-  }, [supabase, idosoId]);
-
-  // Quem marcou sem querer pode desmarcar: o item só sai da lista na próxima vez.
-  async function alternar(p: Pergunta) {
-    const perguntada = !p.resolvido_em;
-    const { data: auth } = await supabase.auth.getUser();
-    const { error } = await supabase
-      .from("item_pauta")
-      .update({
-        resolvido_em: perguntada ? new Date().toISOString() : null,
-        resolvido_por: perguntada ? auth.user?.id ?? null : null,
-        consulta_id: perguntada ? consultaId : null,
-      })
-      .eq("id", p.id);
-    if (error) {
-      setErro("Não consegui marcar. Tente de novo.");
-      return;
-    }
-    setItens((l) => (l ?? []).map((x) => (x.id === p.id ? { ...x, resolvido_em: perguntada ? new Date().toISOString() : null } : x)));
-  }
-
-  async function adicionar() {
-    if (!nova.trim()) return;
-    const { data, error } = await supabase
-      .from("item_pauta")
-      .insert({ idoso_id: idosoId, titulo: nova.trim() })
-      .select("id, titulo, resolvido_em")
-      .single();
-    if (error || !data) {
-      setErro("Não consegui guardar a pergunta.");
-      return;
-    }
-    setErro(null);
-    setItens((l) => [...(l ?? []), data as Pergunta]);
-    setNova("");
-  }
-
-  if (!itens) return <p className="text-base text-subtle">Carregando...</p>;
-
-  return (
-    <div className="flex flex-col gap-2">
-      {erro && <p className="text-base text-danger" role="alert">{erro}</p>}
-      {itens.length === 0 && <p className="text-base text-subtle">Nenhuma pergunta anotada.</p>}
-      {itens.map((p) => (
-        <button
-          key={p.id}
-          type="button"
-          aria-pressed={!!p.resolvido_em}
-          onClick={() => alternar(p)}
-          className={cn("flex min-h-[64px] w-full items-center gap-3 rounded-2xl px-4 py-2 text-left", p.resolvido_em ? "bg-panel text-subtle" : "border-2 border-line bg-card text-ink")}
-        >
-          <span className={cn("flex h-8 w-8 shrink-0 items-center justify-center rounded-lg font-bold", p.resolvido_em ? "bg-subtle/25" : "border-2 border-subtle/50")} aria-hidden>
-            {p.resolvido_em ? "✓" : ""}
-          </span>
-          <span className="text-lg">{p.titulo}</span>
-        </button>
-      ))}
-      {itens.length > 0 && <p className="text-sm text-subtle">Toque depois de perguntar.</p>}
-      <div className="mt-2 flex gap-2">
-        <Input value={nova} onChange={(e) => setNova(e.target.value)} placeholder="Anotar outra pergunta" aria-label="Nova pergunta" className="h-14 text-base" />
-        <Button onClick={adicionar} className="h-14 shrink-0">Anotar</Button>
-      </div>
     </div>
   );
 }

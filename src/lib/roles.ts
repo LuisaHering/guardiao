@@ -71,7 +71,7 @@ const byRole: Record<Role, NavItem[]> = {
     { href: "/timeline", label: "Timeline", enabled: true, grupo: "Dia a dia" },
 
     { href: "/consultas", label: "Consultas", enabled: true, grupo: "Cuidado" },
-    { href: "/pauta", label: "Pauta médica", enabled: true, grupo: "Cuidado" },
+    { href: "/pauta", label: "O que perguntar", enabled: true, grupo: "Cuidado" },
     { href: "/receitas", label: "Receitas", enabled: true, grupo: "Cuidado" },
     { href: "/pedidos", label: "Exames", enabled: true, grupo: "Cuidado" },
     { href: "/tendencias", label: "Tendências", enabled: true, grupo: "Cuidado" },
