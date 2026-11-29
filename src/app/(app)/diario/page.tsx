@@ -3,17 +3,11 @@
 import { useCallback, useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useRole } from "@/lib/role-context";
-import { Button, Card, Field } from "@/components/ui";
-import {
-  humorDaEntrada,
-  prepararFotoDoDia,
-  queixaDaEntrada,
-  subirFotoDoDia,
-  type LigadosAEntrada,
-} from "@/lib/diario";
+import { Button, Card } from "@/components/ui";
+import { humorDaEntrada, queixaDaEntrada, type LigadosAEntrada } from "@/lib/diario";
 import { ContarODia } from "@/components/contar-o-dia";
 import { Recolhido } from "@/components/recolhido";
-import { hojeBR, horaBR } from "@/lib/medicacao";
+import { hojeBR } from "@/lib/medicacao";
 
 type Entrada = {
   id: string;
@@ -45,14 +39,6 @@ export default function DiarioPage() {
   const [entradas, setEntradas] = useState<Entrada[]>([]);
   const [eu, setEu] = useState("");
   const [fotos, setFotos] = useState<Record<string, string>>({});
-
-  const [alimentacao, setAlimentacao] = useState("");
-  const [ocorrencias, setOcorrencias] = useState("");
-  const [sono, setSono] = useState("");
-  const [arquivo, setArquivo] = useState<File | null>(null);
-  const [enviadas, setEnviadas] = useState(0);
-  const [salvando, setSalvando] = useState(false);
-  const [erro, setErro] = useState<string | null>(null);
 
   const carregar = useCallback(async () => {
     if (!idosoId) {
@@ -94,52 +80,6 @@ export default function DiarioPage() {
     carregar();
   }, [carregar]);
 
-  async function salvar(e: React.FormEvent) {
-    e.preventDefault();
-    if (!idosoId) return;
-    if (!alimentacao.trim() && !ocorrencias.trim() && !sono.trim() && !arquivo) {
-      setErro("Escreva algo ou anexe uma foto antes de salvar.");
-      return;
-    }
-    setErro(null);
-    setSalvando(true);
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-
-    let caminho: string | null = null;
-    if (arquivo) {
-      const foto = await prepararFotoDoDia(arquivo);
-      caminho = foto ? await subirFotoDoDia(supabase, idosoId, foto) : null;
-      if (!caminho) {
-        setErro(foto ? "Não consegui subir a foto. Tente de novo." : "Não consegui abrir essa foto. Escolha outra.");
-        setSalvando(false);
-        return;
-      }
-    }
-
-    const { error } = await supabase.from("entrada_diario").insert({
-      idoso_id: idosoId,
-      autor_id: user!.id,
-      alimentacao: alimentacao.trim() || null,
-      ocorrencias: ocorrencias.trim() || null,
-      sono: sono.trim() || null,
-      foto_url: caminho,
-    });
-    if (error) {
-      setErro(error.message);
-      setSalvando(false);
-      return;
-    }
-    setAlimentacao("");
-    setOcorrencias("");
-    setSono("");
-    setArquivo(null);
-    setEnviadas((n) => n + 1);
-    setSalvando(false);
-    await carregar();
-  }
-
   async function remover(entrada: Entrada) {
     const junto = entrada.foto_url ? " A foto sai junto." : "";
     if (!window.confirm(`Remover o registro de ${dataHora(entrada.data)}? Ele some para todos.${junto}`)) return;
@@ -161,7 +101,7 @@ export default function DiarioPage() {
 
   const fotosDeHoje = entradas.filter((e) => e.foto_url && hojeBR(new Date(e.data)) === hojeBR());
 
-  // Quem cuida responde uma pergunta por vez; a família escreve no formulário.
+  // As perguntas são as mesmas para todos. Para quem cuida, o que já foi registrado fica fechado.
   const cuidador = membership.role === "cuidador";
 
   const registros = (
@@ -228,19 +168,15 @@ export default function DiarioPage() {
   return (
     <div className="mx-auto flex max-w-2xl flex-col gap-6">
       <div>
-        <h1 className="text-2xl font-semibold text-ink">
-          {cuidador ? "Contar como foi o dia" : "Diário do cuidador"}
-        </h1>
+        <h1 className="text-2xl font-semibold text-ink">{cuidador ? "Contar como foi o dia" : "Diário"}</h1>
         {!cuidador && (
           <p className="text-sm text-subtle">
-            Como foi o dia de {membership.idosoNome}: alimentação, ocorrências e uma
-            foto, se quiser. Cada registro guarda quem escreveu e quando.
+            Como foi o dia de {membership.idosoNome}. Cada registro guarda quem escreveu e quando.
           </p>
         )}
       </div>
 
-      {cuidador && idosoId ? (
-        carregando ? null : (
+      {idosoId && !carregando && (
         <ContarODia
           idosoId={idosoId}
           nome={membership.idosoNome ?? "a pessoa"}
@@ -248,71 +184,6 @@ export default function DiarioPage() {
           fotosDeHoje={fotosDeHoje.flatMap((e) => (fotos[e.id] ? [{ id: e.id, url: fotos[e.id] }] : []))}
           onSalvo={carregar}
         />
-        )
-      ) : (
-      <Card className="flex flex-col gap-4">
-        <h2 className="text-sm font-medium text-ink">Nova entrada</h2>
-        <form onSubmit={salvar} className="flex flex-col gap-3">
-          <Field label="Alimentação">
-            <textarea
-              value={alimentacao}
-              onChange={(e) => setAlimentacao(e.target.value)}
-              placeholder="O que comeu, como foi o apetite..."
-              rows={2}
-              className="w-full rounded-lg border border-line bg-card px-3 py-2 text-sm text-ink placeholder:text-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-            />
-          </Field>
-          <Field label="Sono">
-            <textarea
-              value={sono}
-              onChange={(e) => setSono(e.target.value)}
-              placeholder="Como dormiu, se acordou à noite..."
-              rows={2}
-              className="w-full rounded-lg border border-line bg-card px-3 py-2 text-sm text-ink placeholder:text-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-            />
-          </Field>
-          <Field label="Ocorrências">
-            <textarea
-              value={ocorrencias}
-              onChange={(e) => setOcorrencias(e.target.value)}
-              placeholder="Quedas, visitas, qualquer coisa que valha registrar..."
-              rows={3}
-              className="w-full rounded-lg border border-line bg-card px-3 py-2 text-sm text-ink placeholder:text-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-            />
-          </Field>
-          {fotosDeHoje.length > 0 && (
-            <div className="flex flex-col gap-2 rounded-lg bg-success/10 p-3">
-              <p className="text-sm font-medium text-success">
-                ✓ {fotosDeHoje.length === 1 ? "A foto de hoje já foi guardada" : `${fotosDeHoje.length} fotos de hoje já foram guardadas`}
-              </p>
-              <ul className="flex flex-wrap gap-2">
-                {fotosDeHoje.map((e) => (
-                  <li key={e.id} className="flex w-24 flex-col gap-1">
-                    {fotos[e.id] && (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={fotos[e.id]} alt={e.legenda || "Foto de hoje"} className="h-24 w-24 rounded-lg border border-line object-cover" />
-                    )}
-                    <span className="text-xs text-subtle">às {horaBR(new Date(e.data))}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-          <Field label={fotosDeHoje.length > 0 ? "Outra foto (opcional)" : "Foto (opcional)"}>
-            <input
-              key={enviadas}
-              type="file"
-              accept="image/*"
-              onChange={(e) => setArquivo(e.target.files?.[0] ?? null)}
-              className="text-sm text-subtle file:mr-3 file:rounded-lg file:border file:border-line file:bg-panel file:px-3 file:py-2 file:text-sm file:text-ink"
-            />
-          </Field>
-          {erro && <p className="text-sm text-danger">{erro}</p>}
-          <Button variant="primary" type="submit" disabled={salvando}>
-            {salvando ? "Salvando..." : "Salvar entrada"}
-          </Button>
-        </form>
-      </Card>
       )}
 
       {cuidador ? <Recolhido rotulo="Ver o que já foi registrado">{registros}</Recolhido> : registros}

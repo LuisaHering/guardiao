@@ -1,6 +1,7 @@
 "use client";
 
 import { rotuloHorario } from "@/lib/medicacao";
+import { rotuloForca } from "@/lib/sintomas";
 import { useCallback, useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { humorDaEntrada, type LigadosAEntrada } from "@/lib/diario";
@@ -122,7 +123,7 @@ export default function TimelinePage() {
         id: `sintoma-${s.id}`,
         tipo: "sintoma",
         data: s.data as string,
-        titulo: `Sintoma${s.gravidade ? ` (gravidade ${s.gravidade})` : ""}`,
+        titulo: `Sintoma${s.gravidade ? ` (${rotuloForca(s.gravidade as number)?.toLowerCase()})` : ""}`,
         detalhe: s.descricao as string,
       });
     }

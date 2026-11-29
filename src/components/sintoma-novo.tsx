@@ -1,12 +1,13 @@
 "use client";
 
-// "Sintoma novo" de quem cuida: uma pergunta por tela, como em "Contar como foi o dia".
-// A família continua usando o formulário da tela Sintomas.
+// "Sintoma novo", igual para quem cuida e para a família: uma pergunta por tela, como em
+// "Contar como foi o dia".
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui";
+import { useRole } from "@/lib/role-context";
 import { Urgencia } from "@/components/contar-o-dia";
 import { DURACOES, FORCAS, rotuloDuracao, rotuloForca } from "@/lib/sintomas";
 
@@ -30,6 +31,7 @@ export function SintomaNovo({ idosoId, nome, onSalvo }: { idosoId: string; nome:
   const [erro, setErro] = useState<string | null>(null);
   const [mudou, setMudou] = useState(false);
   const topo = useRef<HTMLDivElement>(null);
+  const quemCuida = useRole()?.role === "cuidador";
 
   // A cada pergunta a tela vai até ela. Ao abrir, não mexe.
   useEffect(() => {
@@ -76,10 +78,12 @@ export function SintomaNovo({ idosoId, nome, onSalvo }: { idosoId: string; nome:
     return (
       <div ref={topo} className={cartao} role="status">
         <p className="text-2xl font-semibold text-success">✓ Pronto, guardado</p>
-        <p className="text-lg text-ink">A família vê quando abrir o aplicativo. Não é enviado um aviso.</p>
+        <p className="text-lg text-ink">
+          {quemCuida ? "A família vê quando abrir o aplicativo. Não é enviado um aviso." : "Não é enviado um aviso para os outros."}
+        </p>
         {forte && <Urgencia />}
         <Link href="/painel" className="flex min-h-16 items-center justify-center rounded-lg bg-primary text-xl font-medium text-white">
-          Voltar para Hoje
+          {quemCuida ? "Voltar para Hoje" : "Voltar ao painel"}
         </Link>
         <Button onClick={recomecar} className="h-14 text-lg">Anotar outro sintoma</Button>
       </div>

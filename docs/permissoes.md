@@ -262,8 +262,11 @@ Na tela Hoje, o item abre o Diário. Quem cuida responde **uma pergunta por tela
 Sem energia, Doente e Com dor; pode marcar mais de um) e se aconteceu mais alguma coisa. Se ainda
 não houver foto no dia, há uma quinta pergunta, que pede a foto (com o lembrete do que a pessoa
 cuidada não gosta que envolva foto). Para salvar é preciso responder pelo menos uma das outras:
-só a foto não conta como relato do dia. A família continua escrevendo pelo formulário do
-Diário, e vê como a pessoa estava no Diário, na linha do tempo e no painel.
+só a foto não conta como relato do dia. A família vê como a pessoa estava no Diário, na linha do
+tempo e no painel.
+
+As perguntas são as mesmas para a família, na tela Diário, que mostra os registros abaixo. Só
+mudam as frases de aviso e a foto: a família também pode escolher uma já tirada.
 
 Marcando **Doente** ou **Com dor**, aparece mais uma pergunta ("o que está sentindo ou onde
 dói?"), com o lembrete de ligar 192 se for grave. A resposta é guardada também como **sintoma**,
@@ -278,7 +281,7 @@ A conversa com a IA continua no menu; só deixou de ser o destino desse item.
 fechado. Ele não substitui uma ligação nem o 192.
 
 No Diário de quem cuida, os registros anteriores ficam recolhidos em "Ver o que já foi
-registrado". **Sintoma novo** segue o mesmo desenho: o que está sentindo, se está forte (cinco
+registrado". **Sintoma novo** (para quem cuida e para a família) segue o mesmo desenho: o que está sentindo, se está forte (cinco
 opções em palavras, guardadas como gravidade de 1 a 5) e há quanto tempo, com o lembrete do 192
 quando é forte. Diferente de "Doente" e "Com dor" no relato do dia, o sintoma anotado aqui **não
 gera aviso** para a família, e a tela final diz isso.

@@ -1,13 +1,14 @@
 "use client";
 
-// "Contar como foi o dia" de quem cuida: uma pergunta por tela, todas podem ser puladas.
-// Quem está doente ou com dor ganha mais uma pergunta, e a família é avisada. A última é a
+// "Contar como foi o dia", igual para quem cuida e para a família: uma pergunta por tela,
+// todas podem ser puladas. Quem está doente ou com dor ganha mais uma pergunta. A última é a
 // foto, só quando ainda não há foto no dia.
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui";
+import { useRole } from "@/lib/role-context";
 import { estaMal, HUMORES, prepararFotoDoDia, subirFotoDoDia, textoDoHumor } from "@/lib/diario";
 import { cn } from "@/lib/cn";
 
@@ -64,6 +65,10 @@ export function ContarODia({ idosoId, nome, temFotoHoje, fotosDeHoje, onSalvo }:
   const [erro, setErro] = useState<string | null>(null);
   const topo = useRef<HTMLDivElement>(null);
   const [mudou, setMudou] = useState(false);
+  const membership = useRole();
+  const quemCuida = membership?.role === "cuidador";
+  // O banco avisa só o administrador, e ninguém quando é ele quem registra.
+  const avisado = membership?.admin ? null : quemCuida ? "família" : "administrador";
 
   // A cada pergunta a tela vai até ela. Ao abrir, não mexe.
   useEffect(() => {
@@ -200,12 +205,12 @@ export function ContarODia({ idosoId, nome, temFotoHoje, fotosDeHoje, onSalvo }:
         <p className="text-2xl font-semibold text-success">✓ Pronto, guardado</p>
         {mal && (
           <>
-            <p className="text-lg text-ink">A família foi avisada.</p>
+            {avisado && <p className="text-lg text-ink">{avisado === "família" ? "A família foi avisada." : "O administrador foi avisado."}</p>}
             <Urgencia />
           </>
         )}
         <Link href="/painel" className="flex min-h-16 items-center justify-center rounded-lg bg-primary text-xl font-medium text-white">
-          Voltar para Hoje
+          {quemCuida ? "Voltar para Hoje" : "Voltar ao painel"}
         </Link>
         <Button onClick={recomecar} className="h-14 text-lg">Contar mais alguma coisa</Button>
       </div>
@@ -284,7 +289,11 @@ export function ContarODia({ idosoId, nome, temFotoHoje, fotosDeHoje, onSalvo }:
           <>
             {campo("queixa", "O que está sentindo ou onde dói?", microfone, 500)}
             <Urgencia />
-            <p className="text-base text-subtle">Quando você salvar, a família é avisada.</p>
+            {avisado && (
+              <p className="text-base text-subtle">
+                Quando você salvar, {avisado === "família" ? "a família é avisada" : "o administrador é avisado"}.
+              </p>
+            )}
             {botoes(limparESeguir("queixa"))}
           </>
         )}
@@ -318,8 +327,9 @@ export function ContarODia({ idosoId, nome, temFotoHoje, fotosDeHoje, onSalvo }:
                 abrindo && "pointer-events-none opacity-60",
               )}
             >
-              {abrindo ? "Abrindo a foto..." : foto ? "Tirar outra" : "Tirar foto"}
-              <input type="file" accept="image/*" capture="environment" className="sr-only" onChange={escolheuFoto} />
+              {/* quem cuida vai direto para a câmera; a família também pode usar uma foto já tirada */}
+              {abrindo ? "Abrindo a foto..." : foto ? (quemCuida ? "Tirar outra" : "Trocar a foto") : quemCuida ? "Tirar foto" : "Tirar ou escolher foto"}
+              <input type="file" accept="image/*" capture={quemCuida ? "environment" : undefined} className="sr-only" onChange={escolheuFoto} />
             </label>
             <button
               type="button"
