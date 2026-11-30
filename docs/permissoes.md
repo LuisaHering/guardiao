@@ -325,13 +325,17 @@ microfone ao lado (o que foi entendido vai para a caixa, para conferir e enviar)
 hoje" embaixo. (Uma versão com uma pergunta por tela foi descartada em 29/11/2026.)
 
 **A conversa é livre.** A IA é orientada a escutar, seguir o assunto que a pessoa puxar, não agir
-como questionário e não perguntar em toda fala (texto aprovado em 29/11/2026; a versão anterior, com
-perguntas em ordem, virava um formulário). **Os freios são do aplicativo** (`lib/roteiro-idoso.ts`,
-com testes):
+como questionário, deixar sempre por onde a pessoa continuar e, quando for oportuno, tirar dela
+informações de forma natural (texto aprovado em 30/11/2026; a primeira versão, com perguntas em
+ordem, virava um formulário). **Os freios são do aplicativo** (`lib/roteiro-idoso.ts`, com testes):
 
-- diz à IA o que ainda não se sabe hoje: como a pessoa está (humor, dor ou sintoma, sono, comida e
-  remédio que passou da hora) e, depois, até **3** informações sobre quem ela é, começando pelo que
-  menos se sabe. Aprofundar um assunto não conta como outra;
+- diz à IA o que ainda não se sabe hoje sobre como a pessoa está (humor, dor ou sintoma, sono,
+  comida e remédio que passou da hora) e sobre **quem ela é** (como gosta de ser tratada, gostos,
+  rotina, pessoas importantes, trabalho e lugares, alegrias e preocupações, histórias), começando
+  pelo que menos se sabe. **Não há limite de informações por dia**, e o que já apareceu continua à
+  mão para ir mais fundo. A IA é orientada a aprofundar o que a pessoa contar, sem repetir o que
+  ela disse nem elogiar tudo, e a recuar se ela responder pouco ou parecer cansada. A leitura que
+  monta as propostas é orientada a aproveitar também os fatos pequenos;
 - **teto de 20 falas do Guardião por dia**: perto dele a IA é orientada a se despedir, e a vigésima é
   a despedida, da qual o aplicativo tira qualquer pergunta;
 - "Chega por hoje" (ou pedir para parar) encerra. Depois do fim, responde no máximo 3 vezes, sem

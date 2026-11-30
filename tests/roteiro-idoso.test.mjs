@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  TETO, META, PERGUNTA, DESPEDIDA,
+  TETO, DE_CONHECER, PERGUNTA, DESPEDIDA,
   situacao, proximoPasso, montarFala, ordemDeConhecer, semPerguntas,
   pedeParaParar, sinalDeUrgencia, falaDeUrgencia,
 } from "../src/lib/roteiro-idoso.ts";
@@ -61,12 +61,14 @@ test("o que a pessoa já contou sai da lista do que falta", () => {
   assert.deepEqual(passoDe([abertura, fala.marca], false).faltam, ["dor", "comida"]);
 });
 
-test("sabendo 3 coisas sobre quem a pessoa é, não se procura mais hoje", () => {
-  const marcas = [abertura, { fase: "conversa", descobertos: ["trato", "gostos"] }];
-  assert.deepEqual(passoDe(marcas).conhecer, ["rotina", "historia"]);
-  marcas.push({ fase: "conversa", descobertos: ["rotina"] });
-  assert.deepEqual(passoDe(marcas).conhecer, []);
-  assert.equal(META.conhecer, 3);
+test("não há limite de informações sobre quem a pessoa é, e o que apareceu continua para aprofundar", () => {
+  const marcas = [abertura, { fase: "conversa", descobertos: ["trato", "gostos", "rotina", "pessoas", "trabalho"] }];
+  const passo = passoDe(marcas);
+  assert.deepEqual(passo.aindaNao, ["sentimentos", "historia"]);
+  assert.deepEqual(passo.jaApareceram, ["trato", "gostos", "rotina", "pessoas", "trabalho"]);
+  marcas.push({ fase: "conversa", descobertos: [...DE_CONHECER] });
+  assert.deepEqual(passoDe(marcas).jaApareceram, DE_CONHECER);
+  assert.deepEqual(passoDe(marcas).aindaNao, []);
 });
 
 test("sem remédio atrasado, não se procura saber de remédio", () => {
@@ -88,7 +90,10 @@ test("quem quer parar não recebe outra pergunta", () => {
 });
 
 test("para conhecer, começa pelo que menos sabemos", () => {
-  assert.deepEqual(ordemDeConhecer({ trato: 4, gostos: 0, rotina: 2, historia: 0 }), ["gostos", "historia", "rotina", "trato"]);
+  assert.deepEqual(
+    ordemDeConhecer({ trato: 4, gostos: 0, rotina: 2, historia: 1 }),
+    ["gostos", "pessoas", "trabalho", "sentimentos", "historia", "rotina", "trato"],
+  );
 });
 
 test("pedido para parar é a resposta inteira, não um pedaço de um relato", () => {

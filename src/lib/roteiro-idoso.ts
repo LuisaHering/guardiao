@@ -3,7 +3,9 @@
 // com os freios: sabe o que ainda falta, conta as falas do dia, começa a despedida perto do
 // teto e, no fim, não deixa sair outra pergunta.
 
-export type Assunto = "estado" | "dor" | "sono" | "comida" | "remedio" | "trato" | "gostos" | "rotina" | "historia";
+export type Assunto =
+  | "estado" | "dor" | "sono" | "comida" | "remedio"
+  | "trato" | "gostos" | "rotina" | "pessoas" | "trabalho" | "sentimentos" | "historia";
 
 export type Fase = "conversa" | "fim" | "urgente" | "solta";
 
@@ -22,11 +24,9 @@ export type Fala = { texto: string; marca: Marca };
 
 /** Primeiro, como a pessoa está. */
 export const ESSENCIAIS: Assunto[] = ["estado", "dor", "sono", "comida", "remedio"];
-/** Depois, se ela estiver com vontade de conversar, quem ela é. */
-export const DE_CONHECER: Assunto[] = ["trato", "gostos", "rotina", "historia"];
+/** E quem ela é: quanto mais, melhor. Não há limite por dia; o freio é o teto de falas. */
+export const DE_CONHECER: Assunto[] = ["trato", "gostos", "rotina", "pessoas", "trabalho", "sentimentos", "historia"];
 
-/** Quantas informações novas se procura por dia. Aprofundar um assunto não conta outra. */
-export const META = { essencial: 5, conhecer: 3 };
 /** Falas do Guardião por dia; a última é a despedida. */
 export const TETO = 20;
 /** Quantas falas antes da última ele já vai se despedindo. */
@@ -44,6 +44,9 @@ export const PERGUNTA: Record<Assunto, string> = {
   trato: "Como você gosta de ser tratado?",
   gostos: "O que você mais gosta de comer?",
   rotina: "Como é um dia bom para você?",
+  pessoas: "Quem são as pessoas mais importantes para você?",
+  trabalho: "Com o que você trabalhava?",
+  sentimentos: "O que tem deixado você alegre?",
   historia: "Quer me contar uma lembrança de quando você era mais novo?",
 };
 
@@ -54,9 +57,12 @@ export const SOBRE: Record<Assunto, string> = {
   sono: "como dormiu",
   comida: "como comeu hoje",
   remedio: "se tomou os remédios que já passaram da hora",
-  trato: "como gosta de ser tratada, o que agrada e o que incomoda no cuidado",
-  gostos: "o que gosta e o que não gosta de comer e de fazer",
+  trato: "como gosta de ser tratada e o que a incomoda",
+  gostos: "o que gosta e o que não gosta de comer, fazer, ver e ouvir",
   rotina: "como é a rotina e o que faz um dia ser bom",
+  pessoas: "as pessoas importantes para ela",
+  trabalho: "o que fazia no trabalho e os lugares onde viveu",
+  sentimentos: "o que a alegra e o que a preocupa",
   historia: "lembranças e histórias da vida",
 };
 
@@ -84,7 +90,8 @@ export function situacao(marcas: Marca[]): Situacao {
 }
 
 export type Passo =
-  | { tipo: "conversar"; faltam: Assunto[]; conhecer: Assunto[]; despedindo: boolean }
+  /** `aindaNao` e `jaApareceram`: sobre quem a pessoa é, para puxar ou aprofundar */
+  | { tipo: "conversar"; faltam: Assunto[]; aindaNao: Assunto[]; jaApareceram: Assunto[]; despedindo: boolean }
   /** a última fala do dia: despedida, sem pergunta */
   | { tipo: "encerrar" }
   /** já encerrou e a pessoa falou de novo: responde, sem puxar assunto */
@@ -98,9 +105,15 @@ export function proximoPasso(s: Situacao, opcoes: { temRemedio: boolean; ordemCo
 
   const falta = (a: Assunto) => !s.sabidos.includes(a);
   const faltam = ESSENCIAIS.filter((a) => (a !== "remedio" || opcoes.temRemedio) && falta(a));
-  const jaConhecidos = DE_CONHECER.filter((a) => !falta(a)).length;
-  const conhecer = jaConhecidos >= META.conhecer ? [] : (opcoes.ordemConhecer ?? DE_CONHECER).filter(falta);
-  return { tipo: "conversar", faltam, conhecer, despedindo: proxima >= TETO - DESPEDINDO };
+  // o que já apareceu não sai: continua à mão para ir mais fundo
+  const ordem = opcoes.ordemConhecer ?? DE_CONHECER;
+  return {
+    tipo: "conversar",
+    faltam,
+    aindaNao: ordem.filter(falta),
+    jaApareceram: ordem.filter((a) => !falta(a)),
+    despedindo: proxima >= TETO - DESPEDINDO,
+  };
 }
 
 /** Os assuntos de conhecer, começando por aquilo que menos sabemos. Empate: a ordem da lista. */
@@ -141,7 +154,7 @@ export function montarFala(passo: Passo, ia: RespostaIA | null): Fala {
   const texto = ia?.fala.trim();
   if (texto) return { texto, marca: { fase: "conversa", descobertos } };
 
-  const assunto = passo.despedindo ? undefined : (passo.faltam[0] ?? passo.conhecer[0]);
+  const assunto = passo.despedindo ? undefined : (passo.faltam[0] ?? passo.aindaNao[0]);
   return assunto ? { texto: PERGUNTA[assunto], marca: { fase: "conversa", assunto } } : { texto: DESPEDIDA, marca: { fase: "fim" } };
 }
 

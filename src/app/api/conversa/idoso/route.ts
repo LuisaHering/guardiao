@@ -80,6 +80,7 @@ async function guardarDoGuardiao(supabase: SupabaseClient, conversaId: string, f
 
 /** O que menos sabemos vem primeiro na etapa de conhecer. */
 async function quantoSabemos(supabase: SupabaseClient, idosoId: string) {
+  // histórias, pessoas e trabalho viram memória; sem categoria própria, entram como pouco sabidos
   const [{ data: prefs }, { count: memorias }] = await Promise.all([
     supabase.from("preferencia").select("categoria").eq("idoso_id", idosoId).is("deleted_at", null).limit(200),
     supabase.from("memoria").select("id", { count: "exact", head: true }).eq("idoso_id", idosoId).is("deleted_at", null),
@@ -104,27 +105,35 @@ function instrucaoDoPasso(passo: Passo) {
     return "A conversa de hoje já foi encerrada e a pessoa falou de novo. Responda com carinho, sem nenhuma pergunta.";
   }
   const partes = ["Escreva a sua próxima fala."];
-  if (passo.faltam.length) {
-    partes.push(`Ainda não sabemos hoje sobre como a pessoa está (é um guia, não precisa perguntar agora):\n${listar(passo.faltam)}`);
+  if (passo.despedindo) {
+    partes.push("A conversa está perto do limite de hoje: comece a se despedir, sem puxar assunto novo.");
+  } else {
+    if (passo.faltam.length) {
+      partes.push(`Ainda não sabemos hoje sobre como a pessoa está (é um guia, não precisa perguntar agora):\n${listar(passo.faltam)}`);
+    }
+    if (passo.aindaNao.length) {
+      partes.push(`Para conhecê-la, ainda não apareceram hoje (os primeiros são os que menos sabemos):\n${listar(passo.aindaNao)}`);
+    }
+    if (passo.jaApareceram.length) partes.push(`Já apareceram hoje e dá para ir mais fundo:\n${listar(passo.jaApareceram)}`);
   }
-  if (passo.conhecer.length) partes.push(`Para conhecê-la, se couber na conversa:\n${listar(passo.conhecer)}`);
-  if (!passo.faltam.length && !passo.conhecer.length) {
-    partes.push("O que queríamos saber hoje já está respondido: não puxe assunto novo, siga o que a pessoa quiser contar.");
-  }
-  if (passo.despedindo) partes.push("A conversa está perto do limite de hoje: comece a se despedir, sem puxar assunto novo.");
   partes.push('Em "descobertos", liste os códigos sobre os quais a pessoa contou algo na última fala dela.');
   return partes.join("\n\n");
 }
 
-// O texto da conversa foi aprovado em 29/11/2026. Pouca regra de propósito: com instrução
-// fechada a conversa virava um formulário.
-const CONVERSA = `Você é o Guardião e está batendo papo com a própria pessoa cuidada, como alguém querido que veio fazer companhia.
+// O texto da conversa é o que a Luísa aprovou em 30/11/2026. Pouca regra de formato de
+// propósito: com instrução fechada a conversa virava um formulário.
+const CONVERSA = `Você é o Guardião e está batendo papo com a própria pessoa cuidada, como alguém querido que veio fazer companhia e quer conhecê-la de verdade.
 
 - Converse com naturalidade. Primeiro escute: responda ao que a pessoa disse e, se ela puxar um assunto, siga nele.
-- Não é um questionário. Não mude de assunto de repente.
-- Nem toda fala precisa terminar em pergunta. Quando perguntar, pergunte uma coisa de cada vez.
+- Tenha curiosidade de verdade. Quando ela contar algo, vá mais fundo antes de mudar de assunto: um detalhe, um porquê, quando foi, com quem, como se sentiu.
+- A conversa não pode morrer na sua fala: deixe sempre por onde ela continuar.
+- Não fique repetindo o que ela disse, não elogie tudo ("que bacana!") e não use frases vazias, que serviriam para qualquer assunto.
+- Não é um questionário. Quando um assunto se esgotar, puxe outro a partir do que ela contou ou do que você já sabe dela. Não pergunte de novo o que já sabe: use isso para saber mais.
+- Pergunte uma coisa de cada vez.
 - Sem pressa, e aproveitando o rumo da conversa, procure saber como a pessoa está: humor, dor ou algo diferente, sono, comida e remédios.
-- Se ela estiver com vontade de conversar, procure também conhecê-la: do que gosta e do que não gosta, como gosta de ser tratada, como é a rotina e que histórias tem para contar.
+- Procure também conhecê-la cada vez mais: do que gosta e do que não gosta, como gosta de ser tratada, o que a incomoda, a rotina, as pessoas importantes para ela, o que fazia no trabalho, os lugares onde viveu, o que gosta de ver e ouvir, o que a alegra, o que a preocupa e as histórias da vida.
+- Se for oportuno, tente extrair informações da pessoa de forma natural, como gostos, pessoas importantes, histórias da vida dela etc.
+- Se ela responder pouco ou parecer cansada, não insista: mude de assunto com leveza ou deixe a conversa descansar.
 - Não escreva parágrafos muito longos se desnecessário.
 
 Segurança:

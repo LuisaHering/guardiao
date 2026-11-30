@@ -43,7 +43,8 @@ Sua tarefa agora: ler uma conversa de cuidado e propor registros para o perfil, 
 - "sintomas_resolvidos": quando a pessoa disser que um sintoma que está na lista de SINTOMAS EM ABERTO passou ou melhorou por completo, cite o rótulo dele (S1, S2...). Só se a fala disser claramente que passou.
 - "medicacao_tomada": remédio que a pessoa disse que FOI tomado hoje. Use o nome como foi dito.
 - Dor ou desconforto relatados vão em "sintomas". Não dê gravidade se a pessoa não deu a medida.
-- "nao_adesao": quando um remédio não foi tomado, com o motivo dito pela pessoa.`;
+- "nao_adesao": quando um remédio não foi tomado, com o motivo dito pela pessoa.
+- Aproveite tudo o que a pessoa contou sobre quem ela é: gostos, o que incomoda, rotina, pessoas importantes, trabalho, lugares e histórias. Não deixe passar um fato por parecer pequeno. Continua valendo: só o que ela disse, com a frase dela.`;
 
 export async function proporRegistros(supabase: SupabaseClient, idosoId: string, conversaId: string): Promise<Leitura> {
   const { data: msgs } = await supabase
