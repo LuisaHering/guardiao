@@ -54,6 +54,7 @@ A primeira semana foi de idealização do projeto (definição de tema, cliente 
 - Diretivas antecipadas: questionário guiado, PDF assinável e versionado, imutável depois de gerado, com registro de quem preencheu
 - Visão 360: panorama feito por IA que mostra relatos divergentes de pessoas diferentes sem decidir quem tem razão, com os registros originais e "Já conferi"
 - Alertas com estado de leitura por pessoa: exame fora da faixa, alergia nova, mudança de medicação e silêncio de registro (a cuidadora é avisada primeiro e, se persistir, a família)
+- Tela da pessoa cuidada: a pergunta do Guardião já na tela, respostas de um toque ou falando, e botões grandes; a conversa tem limite diário contado pelo aplicativo, aviso de urgência à família, e só ela e o administrador podem lê-la
 - Painel da família: como a pessoa está hoje (foto, humor e resumo curto), o que precisa de você e as novidades em frases, com quem registrou; remédios da semana, exames fora da faixa (avisados já no título), tarefas, pauta médica e perfil ficam em "Acompanhamento"
 - Consulta para marcar: anota qual médico falta marcar (inclusive no fim da consulta), acompanha até o dia, com tarefa, lembretes e destaque quando passa de uma semana
 - Exames em uma tela só: em andamento e resultados (já mostrando o que está fora da faixa), um "+ Adicionar" para pedido ou resultado, data e hora de cada envio e aviso de arquivo repetido; na conferência, cada valor mostra para que gráfico vai; nomes repetidos podem ser juntados e a junção pode ser desfeita

@@ -24,8 +24,21 @@ import { cn } from "@/lib/cn";
 
 const chaveDe = (d: Dose) => `${d.remedio.id}|${d.horario}`;
 
+/** Quem cuida "deu"; a própria pessoa "tomou". */
+const PALAVRAS = {
+  cuidado: {
+    fez: "Dei", naoFez: "Não dei", todos: "Dei todos de agora", pergunta: "Você deu todos estes?", sim: "Sim, dei todos",
+    feito: "Dado", naoFeito: "Não dado", motivo: "Por que não foi dado?", agora: "Dei agora", hojeAs: "Dado hoje às", nada: "Não foi dado hoje",
+  },
+  proprio: {
+    fez: "Tomei", naoFez: "Não tomei", todos: "Tomei todos de agora", pergunta: "Você tomou todos estes?", sim: "Sim, tomei todos",
+    feito: "Tomado", naoFeito: "Não tomado", motivo: "Por que não tomou?", agora: "Tomei agora", hojeAs: "Tomado hoje às", nada: "Não foi tomado hoje",
+  },
+};
+
 /** Os remédios de hoje, dose a dose: as pendentes em cima, as já marcadas em cinza embaixo. */
-export function DosesDeHoje({ idosoId, versao = 0 }: { idosoId: string; versao?: number }) {
+export function DosesDeHoje({ idosoId, versao = 0, proprio = false }: { idosoId: string; versao?: number; proprio?: boolean }) {
+  const diz = proprio ? PALAVRAS.proprio : PALAVRAS.cuidado;
   const supabase = createClient();
   const [remedios, setRemedios] = useState<Remedio[]>([]);
   const [registros, setRegistros] = useState<RegistroDose[]>([]);
@@ -227,12 +240,12 @@ export function DosesDeHoje({ idosoId, versao = 0 }: { idosoId: string; versao?:
 
         {deAgora.length >= 2 && !conferindo && (
           <Button variant="primary" disabled={ocupado} onClick={() => setConferindo(deAgora.map(chaveDe))} className="h-14 w-full text-base">
-            ✓ Dei todos de agora ({deAgora.length})
+            ✓ {diz.todos} ({deAgora.length})
           </Button>
         )}
         {conferindo && (
           <div className="flex flex-col gap-3 rounded-xl border-2 border-primary p-3" role="group" aria-label="Conferir antes de marcar">
-            <p className="text-base font-medium text-ink">Você deu todos estes?</p>
+            <p className="text-base font-medium text-ink">{diz.pergunta}</p>
             <ul className="flex flex-col gap-1">
               {pendentes
                 .filter((d) => conferindo.includes(chaveDe(d)))
@@ -251,7 +264,7 @@ export function DosesDeHoje({ idosoId, versao = 0 }: { idosoId: string; versao?:
             )}
             <div className="grid grid-cols-2 gap-2">
               <Button variant="primary" disabled={ocupado} onClick={() => darTodos(conferindo)} className="h-12 text-base">
-                {ocupado ? "Marcando..." : "Sim, dei todos"}
+                {ocupado ? "Marcando..." : diz.sim}
               </Button>
               <Button disabled={ocupado} onClick={() => setConferindo(null)} className="h-12 text-base">
                 Não, voltar
@@ -296,6 +309,7 @@ export function DosesDeHoje({ idosoId, versao = 0 }: { idosoId: string; versao?:
               </div>
               {perguntandoMotivo === k ? (
                 <Motivos
+                  pergunta={diz.motivo}
                   ocupado={ocupado}
                   onEscolher={(m) => gravar(d.remedio.id, d.horario, "nao_dada", m)}
                   onVoltar={() => setPerguntandoMotivo(null)}
@@ -303,10 +317,10 @@ export function DosesDeHoje({ idosoId, versao = 0 }: { idosoId: string; versao?:
               ) : (
                 <div className="grid grid-cols-2 gap-2">
                   <Button variant="primary" disabled={ocupado} onClick={() => gravar(d.remedio.id, d.horario, "dada", null)} className="h-12 text-base">
-                    ✓ Dei
+                    ✓ {diz.fez}
                   </Button>
                   <Button disabled={ocupado} onClick={() => setPerguntandoMotivo(k)} className="h-12 text-base">
-                    Não dei
+                    {diz.naoFez}
                   </Button>
                 </div>
               )}
@@ -341,7 +355,7 @@ export function DosesDeHoje({ idosoId, versao = 0 }: { idosoId: string; versao?:
                       </p>
                       <p className={cn("text-xs", naoDada ? "font-medium text-warn" : "text-subtle")}>
                         {d.horario ? `${rotuloHorario(d.horario)} · ` : ""}
-                        {naoDada ? `Não dado: ${rotuloDoMotivo(reg.motivo).toLowerCase()}` : "Dado"}
+                        {naoDada ? `${diz.naoFeito}: ${rotuloDoMotivo(reg.motivo).toLowerCase()}` : diz.feito}
                         {reg.registrado_por && nomes[reg.registrado_por] ? ` · ${nomes[reg.registrado_por]}` : ""}
                         {reg.registrado_em ? ` às ${horaBR(new Date(reg.registrado_em))}` : ""}
                         {d.horarioAntigo ? ` · no horário antigo (${rotuloHorario(reg.horario)})` : ""}
@@ -359,6 +373,7 @@ export function DosesDeHoje({ idosoId, versao = 0 }: { idosoId: string; versao?:
                   {editando &&
                     (perguntandoMotivo === k ? (
                       <Motivos
+                        pergunta={diz.motivo}
                         ocupado={ocupado}
                         onEscolher={(m) => gravar(d.remedio.id, reg.horario, "nao_dada", m)}
                         onVoltar={() => setPerguntandoMotivo(null)}
@@ -367,10 +382,10 @@ export function DosesDeHoje({ idosoId, versao = 0 }: { idosoId: string; versao?:
                       // Corrigir usa o horário do PRÓPRIO registro, para alterar a mesma linha.
                       <div className="grid grid-cols-3 gap-2">
                         <Button disabled={ocupado} onClick={() => gravar(d.remedio.id, reg.horario, "dada", null)} className="h-11">
-                          Dei
+                          {diz.fez}
                         </Button>
                         <Button disabled={ocupado} onClick={() => setPerguntandoMotivo(k)} className="h-11">
-                          Não dei
+                          {diz.naoFez}
                         </Button>
                         <Button variant="ghost" disabled={ocupado} onClick={() => desmarcar(d)} className="h-11">
                           Desmarcar
@@ -397,10 +412,10 @@ export function DosesDeHoje({ idosoId, versao = 0 }: { idosoId: string; versao?:
                     {r.dosagem ? <span className="text-subtle"> {r.dosagem}</span> : null}
                   </p>
                   <p className="text-sm text-subtle">
-                    {ja.length ? `Dado hoje às ${ja.join(", ")}` : r.instrucoes || "Não foi dado hoje"}
+                    {ja.length ? `${diz.hojeAs} ${ja.join(", ")}` : r.instrucoes || diz.nada}
                   </p>
                 </div>
-                <Button disabled={ocupado} onClick={() => doseAvulsa(r)} className="h-12 shrink-0">Dei agora</Button>
+                <Button disabled={ocupado} onClick={() => doseAvulsa(r)} className="h-12 shrink-0">{diz.agora}</Button>
               </div>
             );
           })}
@@ -411,17 +426,19 @@ export function DosesDeHoje({ idosoId, versao = 0 }: { idosoId: string; versao?:
 }
 
 function Motivos({
+  pergunta,
   ocupado,
   onEscolher,
   onVoltar,
 }: {
+  pergunta: string;
   ocupado: boolean;
   onEscolher: (motivo: string) => void;
   onVoltar: () => void;
 }) {
   return (
     <div className="flex flex-col gap-2">
-      <p className="text-sm text-subtle">Por que não foi dado?</p>
+      <p className="text-sm text-subtle">{pergunta}</p>
       <div className="grid grid-cols-2 gap-2">
         {MOTIVOS.map((m) => (
           <Button key={m.valor} disabled={ocupado} onClick={() => onEscolher(m.valor)} className="h-12">

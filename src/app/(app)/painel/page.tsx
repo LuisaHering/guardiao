@@ -1,8 +1,7 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getMembership } from "@/lib/data/membership";
-import { Dashboard } from "@/components/dashboard";
+import { InicioIdoso } from "@/components/inicio-idoso";
 import { PrimeirosPassos } from "@/components/primeiros-passos";
 import { HojeCuidadora } from "@/components/hoje-cuidadora";
 import { PainelFamilia } from "@/components/painel-familia";
@@ -29,26 +28,18 @@ export default async function PainelPage() {
     return <HojeCuidadora primeiroNome={primeiro} />;
   }
 
-  const familiar = membership.role === "familiar";
+  // A pessoa cuidada também: a conversa na frente e poucos botões.
+  if (membership.role === "idoso") {
+    return <InicioIdoso />;
+  }
 
   return (
-    <div className={`mx-auto flex flex-col gap-6 ${familiar ? "max-w-5xl" : "max-w-4xl"}`}>
-      <div>
-        <h1 className="text-2xl font-semibold text-ink">
-          {primeiro ? `Olá, ${primeiro}!` : "Olá!"}
-        </h1>
-        {membership.role === "idoso" && <p className="text-sm text-subtle">Este é o seu espaço no Guardião.</p>}
-      </div>
-
-      {membership.role === "idoso" && (
-        <Link href="/familia" className="flex min-h-[80px] items-center justify-center rounded-2xl border-2 border-primary bg-card px-4 text-center text-xl font-semibold text-ink hover:bg-panel">
-          Pedidos para os familiares
-        </Link>
-      )}
+    <div className="mx-auto flex max-w-5xl flex-col gap-6">
+      <h1 className="text-2xl font-semibold text-ink">{primeiro ? `Olá, ${primeiro}!` : "Olá!"}</h1>
 
       <PrimeirosPassos />
 
-      {familiar ? <PainelFamilia /> : <Dashboard />}
+      <PainelFamilia />
     </div>
   );
 }

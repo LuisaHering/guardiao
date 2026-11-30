@@ -83,15 +83,15 @@ const byRole: Record<Role, NavItem[]> = {
     { href: "/emergencia", label: "Emergência", enabled: true, grupo: "Sobre a pessoa" },
   ],
   idoso: [
-    { href: "/painel", label: "Painel", enabled: true },
-    { href: "/alertas", label: "Alertas", enabled: true },
-    { href: "/familia", label: "Pedidos para os familiares", enabled: true },
+    { href: "/painel", label: "Início", enabled: true },
+    { href: "/conversa", label: "Conversar", enabled: true },
+    { href: "/familia", label: "Falar com a família", enabled: true },
+    { href: "/alertas", label: "Avisos", enabled: true },
 
     { href: "/perfil", label: "Meu perfil", enabled: true, grupo: "Sobre mim" },
     { href: "/identidade", label: "Minhas preferências", enabled: true, grupo: "Sobre mim" },
     { href: "/documentos", label: "Meus documentos", enabled: true, grupo: "Sobre mim" },
     { href: "/diretivas", label: "Diretivas", enabled: true, grupo: "Sobre mim" },
-    { href: "/conversa", label: "Conversa", enabled: true, grupo: "Sobre mim" },
   ],
 };
 

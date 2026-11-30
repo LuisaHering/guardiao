@@ -25,7 +25,7 @@ import { carregarFicha, textoDaAlergia } from "@/lib/ficha-saude";
 // Chat pede resposta imediata: modelo leve e pouco "raciocinio". Medido com esta conta,
 // o gemini-3.5-flash-lite comeca a responder em menos de 1 s; o modelo de extracao
 // (gemini-3.6-flash) leva de 5 a 60 s e tem so 20 chamadas por dia no plano gratuito.
-const MODELO_CHAT = process.env.GEMINI_CHAT_MODEL ?? "gemini-3.5-flash-lite";
+export const MODELO_CHAT = process.env.GEMINI_CHAT_MODEL ?? "gemini-3.5-flash-lite";
 
 export type TipoConversa = "livre" | "checkin_diario";
 export type Turno = { papel: "user" | "assistant"; texto: string };
@@ -302,7 +302,7 @@ export async function montarContexto(
   return { texto: linhas.join("\n"), pendentes, tratamento };
 }
 
-const REGRAS_CHAT = `Você é o Guardião, o assistente de cuidado desta família. Você CONHECE a pessoa cuidada: tudo o que está no contexto é o que a família já registrou, e é o seu ponto de partida.
+export const REGRAS_CHAT = `Você é o Guardião, o assistente de cuidado desta família. Você CONHECE a pessoa cuidada: tudo o que está no contexto é o que a família já registrou, e é o seu ponto de partida.
 - Seja proativo. Não faça perguntas genéricas quando o contexto permite uma específica. Use o que sabe: dê seguimento ao que foi dito antes ("ontem relatou dor no joelho, como está hoje?"), lembre de remédio sem registro, de dúvida na pauta médica, de retorno ou tarefa que veio de uma consulta, de alerta recente, de exame fora da faixa, de uma preferência da pessoa. Priorize o que mais importa para o cuidado hoje.
 - Use o que sabe para personalizar: chame pelo nome preferido, respeite o que agrada e o que incomoda, e use a história de vida para conversar de forma natural.
 - Faça perguntas relevantes ao quadro (as condições e os remédios dela orientam o que vale perguntar), mas sem diagnosticar. Ex.: quem tem diabetes, vale perguntar de sede e alimentação; quem tem pressão alta, de dor de cabeça e tontura.

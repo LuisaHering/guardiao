@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --test tests/medicacao.test.mjs tests/tarefas.test.mjs tests/analitos.test.mjs tests/correcoes.test.mjs tests/novidades.test.mjs tests/data-br.test.mjs tests/proxima-consulta.test.mjs tests/modo-cuidar.test.mjs tests/aviso-familia.test.mjs tests/resumo-curto.test.mjs tests/divergencias.test.mjs tests/fora-da-faixa.test.mjs"
+    "test": "node --test tests/medicacao.test.mjs tests/tarefas.test.mjs tests/analitos.test.mjs tests/correcoes.test.mjs tests/novidades.test.mjs tests/data-br.test.mjs tests/proxima-consulta.test.mjs tests/modo-cuidar.test.mjs tests/aviso-familia.test.mjs tests/resumo-curto.test.mjs tests/divergencias.test.mjs tests/fora-da-faixa.test.mjs tests/roteiro-idoso.test.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.133.0",

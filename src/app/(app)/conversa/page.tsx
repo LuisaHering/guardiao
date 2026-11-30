@@ -11,9 +11,11 @@ import { gravarProposta } from "@/lib/ingestao";
 import { rotuloHorario } from "@/lib/medicacao";
 import { ROTULO_TIPO, type DadosProposta, type Proposta } from "@/lib/propostas";
 import { dataBR } from "@/lib/data-br";
+import { ConversaIdoso } from "@/components/conversa-idoso";
 
 type Conversa = {
   id: string;
+  iniciada_por?: string | null;
   tipo: "livre" | "checkin_diario";
   status: "pendente" | "concluida";
   data_referencia: string | null;
@@ -32,9 +34,10 @@ function dataBr(iso: string | null) {
   return iso ? dataBR(iso) : "";
 }
 
-function rotuloConversa(c: Conversa) {
+function rotuloConversa(c: Conversa, daPessoa?: string) {
   const dia = dataBr(c.data_referencia ?? c.created_at);
-  return `${c.tipo === "checkin_diario" ? "Check-in" : "Conversa"} de ${dia}${c.status === "concluida" ? " (encerrada)" : ""}`;
+  const nome = daPessoa ? `Conversa de ${daPessoa} em ${dia}` : `${c.tipo === "checkin_diario" ? "Check-in" : "Conversa"} de ${dia}`;
+  return `${nome}${c.status === "concluida" ? " (encerrada)" : ""}`;
 }
 
 /** Campos editaveis de cada tipo de proposta. */
@@ -72,6 +75,11 @@ function camposDe(d: DadosProposta): { campo: string; rotulo: string; valor: str
 }
 
 export default function ConversaPage() {
+  // A própria pessoa cuidada tem uma tela de conversa só dela, bem mais simples.
+  return useRole()?.role === "idoso" ? <ConversaIdoso /> : <ConversaDaRede />;
+}
+
+function ConversaDaRede() {
   const supabase = createClient();
   const membership = useRole();
   const idosoId = membership?.idosoId;
@@ -81,6 +89,8 @@ export default function ConversaPage() {
   const [mensagens, setMensagens] = useState<Mensagem[]>([]);
   const [nomes, setNomes] = useState<Record<string, string>>({});
   const [meuId, setMeuId] = useState<string | null>(null);
+  // contas da própria pessoa cuidada: as conversas dela são só para ler
+  const [contasDela, setContasDela] = useState<Set<string>>(new Set());
 
   const [texto, setTexto] = useState("");
   const [enviando, setEnviando] = useState(false);
@@ -101,7 +111,7 @@ export default function ConversaPage() {
     if (!idosoId) return;
     const { data } = await supabase
       .from("conversa")
-      .select("id, tipo, status, data_referencia, created_at")
+      .select("id, iniciada_por, tipo, status, data_referencia, created_at")
       .eq("idoso_id", idosoId)
       .order("created_at", { ascending: false })
       .limit(20);
@@ -132,12 +142,14 @@ export default function ConversaPage() {
     (async () => {
       const { data } = await supabase
         .from("conversa")
-        .select("id, tipo, status, data_referencia, created_at")
+        .select("id, iniciada_por, tipo, status, data_referencia, created_at")
         .eq("idoso_id", idosoId)
         .order("created_at", { ascending: false })
         .limit(20);
       const { data: eu } = await supabase.auth.getUser();
+      const { data: vs } = await supabase.from("vinculo").select("usuario_id").eq("idoso_id", idosoId).eq("papel", "idoso");
       if (cancelado) return;
+      setContasDela(new Set((vs ?? []).map((v) => v.usuario_id as string)));
       setConversas((data ?? []) as Conversa[]);
       setMeuId(eu.user?.id ?? null);
     })();
@@ -218,7 +230,9 @@ export default function ConversaPage() {
     setMensagens([]);
     // Reabre o check-in de hoje, se ainda estiver aberto; senao, comeca um.
     const hoje = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
-    const aberto = conversas.find((c) => c.tipo === "checkin_diario" && c.status === "pendente" && c.data_referencia === hoje);
+    const aberto = conversas.find(
+      (c) => c.tipo === "checkin_diario" && c.status === "pendente" && c.data_referencia === hoje && c.iniciada_por === meuId,
+    );
     if (aberto) {
       setAtual(aberto);
       await carregarMensagens(aberto.id);
@@ -311,6 +325,8 @@ export default function ConversaPage() {
   }
 
   const encerrada = atual?.status === "concluida";
+  const dela = (c: Conversa) => (c.iniciada_por && contasDela.has(c.iniciada_por) ? membership.idosoNome : undefined);
+  const soLeitura = !!atual && !!dela(atual);
   const falasUsuario = mensagens.filter((m) => m.papel_emissor === "user").length;
 
   return (
@@ -347,7 +363,7 @@ export default function ConversaPage() {
               <option value="">Escolha uma conversa</option>
               {conversas.map((c) => (
                 <option key={c.id} value={c.id}>
-                  {rotuloConversa(c)}
+                  {rotuloConversa(c, dela(c))}
                 </option>
               ))}
             </select>
@@ -362,7 +378,7 @@ export default function ConversaPage() {
       <Card className="flex flex-col gap-3">
         {atual && (
           <div className="flex items-center justify-between gap-2">
-            <Badge tone="neutral">{rotuloConversa(atual)}</Badge>
+            <Badge tone="neutral">{rotuloConversa(atual, dela(atual))}</Badge>
           </div>
         )}
 
@@ -393,7 +409,11 @@ export default function ConversaPage() {
 
         {erro && <p className="text-sm text-danger">{erro}</p>}
 
-        {!encerrada ? (
+        {soLeitura ? (
+          <p className="text-sm text-subtle">
+            Esta conversa é de {membership.idosoNome}: dá para ler e propor registros, não escrever.
+          </p>
+        ) : !encerrada ? (
           <form onSubmit={mandar} className="flex gap-2">
             <textarea
               value={texto}
@@ -432,7 +452,7 @@ export default function ConversaPage() {
             <Button variant="primary" onClick={extrair} disabled={extraindo || enviando}>
               {extraindo ? "Lendo a conversa..." : propostas ? "Ler de novo" : "Propor registros"}
             </Button>
-            {atual.tipo === "checkin_diario" && !encerrada && (
+            {atual.tipo === "checkin_diario" && !encerrada && !soLeitura && (
               <Button onClick={encerrar} disabled={extraindo || gravando}>
                 Encerrar check-in
               </Button>

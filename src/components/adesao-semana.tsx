@@ -1,10 +1,7 @@
 "use client";
 
-// Os remédios dos últimos 7 dias, um quadradinho por dia. O cartão é o do painel da pessoa
-// cuidada; os quadradinhos e a legenda valem também no "Acompanhamento" da família.
+// Os remédios dos últimos 7 dias, um quadradinho por dia ("Acompanhamento" do painel).
 
-import Link from "next/link";
-import { Card } from "@/components/ui";
 import { dataCurta } from "@/lib/tendencia";
 import { cn } from "@/lib/cn";
 import { hojeBR, resumoDoDia, somarDias, type RegistroDose, type Remedio, type SituacaoDia } from "@/lib/medicacao";
@@ -44,47 +41,5 @@ export function QuadradosDaSemana({ remedio, registros, amplo }: { remedio: Reme
         );
       })}
     </div>
-  );
-}
-
-/** `remedios`: os ativos. `registros`: as doses registradas nos últimos 7 dias. */
-export function AdesaoSemana({ remedios, registros }: { remedios: Remedio[]; registros: RegistroDose[] }) {
-  const hoje = hojeBR();
-
-  return (
-    <Card>
-      <div className="mb-3 flex items-center justify-between gap-2">
-        <h2 className="text-xs font-semibold uppercase tracking-wide text-subtle">Medicação, últimos 7 dias</h2>
-        <Link href="/medicacao" className="text-xs text-primary hover:underline">Registrar</Link>
-      </div>
-      {remedios.length === 0 ? (
-        <p className="text-sm text-subtle">Nenhum remédio ativo cadastrado.</p>
-      ) : (
-        <div className="flex flex-col gap-3">
-          {remedios.map((m) => {
-            const deHoje = resumoDoDia(m, registros, hoje);
-            return (
-              <div key={m.id} className="flex flex-col gap-1.5">
-                <div className="flex items-baseline justify-between gap-2">
-                  <p className="text-sm text-ink">
-                    {m.nome}
-                    {m.dosagem && <span className="text-xs text-subtle"> · {m.dosagem}</span>}
-                  </p>
-                  <span className="shrink-0 text-xs text-subtle">
-                    {deHoje.previstas
-                      ? `hoje: ${deHoje.registradas} de ${deHoje.previstas}`
-                      : deHoje.registradas
-                        ? `hoje: ${deHoje.registradas}x`
-                        : "sem dose prevista hoje"}
-                  </span>
-                </div>
-                <QuadradosDaSemana remedio={m} registros={registros} />
-              </div>
-            );
-          })}
-          <p className="text-xs text-subtle">{LEGENDA_DA_SEMANA}</p>
-        </div>
-      )}
-    </Card>
   );
 }

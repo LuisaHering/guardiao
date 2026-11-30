@@ -146,11 +146,8 @@ const idoso: Conteudo = {
         "Em Diretivas, você registra o que quer para o seu cuidado, com calma e quando quiser. Você também pode conversar com o Guardião a qualquer hora.",
     },
   ],
-  passos: [
-    { id: "preferencias", titulo: "Conte como você gosta de ser tratado", dica: "O que agrada e o que incomoda.", href: "/identidade" },
-    { id: "checkin", titulo: "Converse com o Guardião", dica: "Uma conversa curta, quando quiser.", href: "/conversa" },
-    { id: "diretivas", titulo: "Conheça as suas diretivas", dica: "O que você quer para o seu cuidado.", href: "/diretivas" },
-  ],
+  // Sem cartão de primeiros passos: a tela inicial já começa pela conversa.
+  passos: [],
 };
 
 export function conteudoOnboarding(role: Role, admin: boolean): Conteudo {

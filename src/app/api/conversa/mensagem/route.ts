@@ -26,11 +26,22 @@ export async function POST(req: NextRequest) {
     if (conversaId) {
       const { data } = await supabase
         .from("conversa")
-        .select("id, tipo, status")
+        .select("id, tipo, status, iniciada_por")
         .eq("id", conversaId)
         .eq("idoso_id", idoso.id)
         .maybeSingle();
       if (!data) throw new ErroIA("Conversa não encontrada.", 404);
+      // na conversa da própria pessoa cuidada, só ela escreve
+      if (data.iniciada_por !== user.id) {
+        const { data: dela } = await supabase
+          .from("vinculo")
+          .select("papel")
+          .eq("idoso_id", idoso.id)
+          .eq("usuario_id", data.iniciada_por)
+          .eq("papel", "idoso")
+          .limit(1);
+        if (dela?.length) throw new ErroIA("Esta conversa é da pessoa cuidada: dá para ler, não escrever.", 403);
+      }
       if (data.status === "concluida") throw new ErroIA("Esta conversa já foi encerrada.", 409);
     } else {
       if (tipo === "checkin_diario") {
@@ -38,6 +49,8 @@ export async function POST(req: NextRequest) {
           .from("conversa")
           .select("id")
           .eq("idoso_id", idoso.id)
+          // o check-in aberto de outra pessoa não é reaproveitado
+          .eq("iniciada_por", user.id)
           .eq("tipo", "checkin_diario")
           .eq("data_referencia", hojeBR())
           .eq("status", "pendente")

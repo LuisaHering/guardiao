@@ -318,6 +318,42 @@ da IA. Quem cuida não dispara nem liga. Testado em `20261129090000_visao_360_so
 **Limites:** não há agendamento: se ninguém da família abrir o aplicativo, o resumo fica com a data
 antiga, que aparece na tela. A visão 360 envia à IA o nome e os registros de saúde.
 
+## A tela e a conversa da pessoa cuidada
+
+A tela inicial dela tem a pergunta do Guardião já visível, com respostas de um toque e "Responder
+falando", e três botões grandes: **Falar com a família**, **Meus remédios** (a mesma tela de quem
+cuida, com "Tomei" no lugar de "Dei") e **Preciso de ajuda** (192 e contatos de emergência). O
+resto fica em "Mais opções".
+
+**Limite por dia, contado pelo aplicativo e não pela IA** (`lib/roteiro-idoso.ts`, com testes):
+
+| Etapa | O quê | Máximo |
+|---|---|---|
+| Como está | humor, dor ou sintoma, sono, comida e remédio que passou da hora sem registro | 5 |
+| Conhecer, só se aceitar o convite | como gosta de ser tratada, comida, rotina e histórias, começando pelo que menos se sabe | 3 |
+| Folga, só se estiver engajada | continua o que ela está contando; resposta de poucas palavras não estica | 3 |
+
+"Chega por hoje" (ou pedir para parar) encerra. Depois do fim o Guardião responde poucas vezes, sem
+perguntar, e então só se despede. Se a IA não responder, a conversa segue com perguntas prontas.
+
+**Urgência** (por regra no texto e pelo sinal da IA): a fala é fixa, com botões para o 192 (e para
+o CVV, 188, quando há vontade de morrer ou de se machucar). A família e quem cuida recebem um aviso
+**sem o que foi dito**, no máximo um por hora. A tela só diz "já avisei" quando o aviso foi criado.
+A regra por texto não é diagnóstico e pode falhar: não substitui ninguém por perto.
+
+**Quem lê:** as conversas que ela começa são lidas só por ela e pelo administrador, e a tela diz o
+nome. Na conversa dela só ela escreve: o administrador lê e propõe registros, e o "Check-in de
+hoje" de outra pessoa nunca reaproveita a dela. As conversas começadas pelos outros continuam como antes
+(`20261129210000_conversa_do_idoso.sql`, testada na migração).
+
+**Registros:** nada vira registro sozinho. A IA propõe registros a partir da conversa, com a frase
+que ela disse, e só entra o que for aceito ("Propor registros", na Conversa). A pessoa cuidada não
+vê esse formulário.
+
+**Voz:** "Falar" usa o reconhecimento de voz do navegador, que pode enviar o áudio à empresa do
+navegador (no Android, o Google). O que foi entendido aparece para conferir antes de enviar.
+"Ouvir" lê a pergunta em voz alta.
+
 ## Link do convite com outra conta aberta
 
 O convite só pode ser aceito pela conta do e-mail convidado (conferido no banco). Se o navegador

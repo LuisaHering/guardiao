@@ -19,7 +19,8 @@ type Dados = {
 const soNumeros = (t: string) => t.replace(/[^\d+]/g, "");
 
 /**
- * Emergência para quem cuida: ligar vem primeiro, e o que dizer ao socorro vem logo abaixo.
+ * Emergência para quem cuida e para a própria pessoa ("Preciso de ajuda"): ligar vem
+ * primeiro, e o que dizer ao socorro vem logo abaixo.
  * (Versão simples; a etapa seguinte completa este fluxo.)
  */
 export default function EmergenciaCuidadoraPage() {
