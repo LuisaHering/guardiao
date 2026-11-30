@@ -322,7 +322,8 @@ antiga, que aparece na tela. A visão 360 envia à IA o nome e os registros de s
 
 Quem é da família pode tocar em **"Vou cuidar hoje"**, uma linha no painel abaixo de como a pessoa
 está, e passa a ver o aplicativo como quem cuida: a tela Hoje, o menu e a barra de baixo, sem os
-botões de administrador. Uma linha fina no alto mostra **"Modo cuidar"** e **"Sair"**, que volta à
+botões de administrador. Antes de ligar, um aviso explica o que muda e pede confirmação; "Cancelar",
+a tecla Esc ou tocar fora fecham sem mudar nada. Uma linha fina no alto mostra **"Modo cuidar"** e **"Sair"**, que volta à
 visão da família. Também acaba à meia-noite. Vale **só neste aparelho** e **ninguém é avisado**
 (decisão de 29/11/2026): nada disso vai para o banco.
 
