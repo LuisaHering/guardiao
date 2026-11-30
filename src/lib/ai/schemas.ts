@@ -212,9 +212,6 @@ export const TurnoIdosoSchema = z.object({
   assuntos_cobertos: z.array(z.string()).describe("Códigos, dentre os assuntos listados, que a última fala da pessoa já respondeu."),
   assunto: z.string().nullable().describe("Código do assunto da pergunta, ou null."),
   pergunta: z.string().nullable().describe("Uma única pergunta curta e simples, ligada ao que se sabe da pessoa, ou null."),
-  respostas_rapidas: z
-    .array(z.string())
-    .describe("Até 3 respostas de um toque, com poucas palavras, ditas pela própria pessoa. Vazio quando a pergunta pede um relato."),
   quer_parar: z.boolean(),
   engajado: z.boolean().describe("A pessoa está contando coisas com vontade."),
   urgente: z.boolean(),

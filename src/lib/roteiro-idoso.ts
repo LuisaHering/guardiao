@@ -12,8 +12,6 @@ export type Marca = {
   assunto?: Assunto;
   /** assuntos que a fala anterior da pessoa já respondeu: não se perguntam de novo */
   cobertos?: Assunto[];
-  /** respostas de um toque */
-  opcoes?: string[];
   /** a pessoa quis continuar depois do convite */
   aceitou?: boolean;
   /** telefones para os botões de ligar, numa urgência */
@@ -42,18 +40,6 @@ export const PERGUNTA: Record<Assunto, string> = {
   historia: "Quer me contar uma lembrança de quando você era mais novo?",
 };
 
-export const OPCOES: Record<Assunto, string[]> = {
-  estado: ["Estou bem", "Mais ou menos", "Não estou bem"],
-  dor: ["Não estou", "Um pouco", "Sim, bastante"],
-  sono: ["Dormi bem", "Mais ou menos", "Dormi mal"],
-  comida: ["Comi bem", "Comi pouco", "Ainda não comi"],
-  remedio: ["Já tomei", "Ainda não"],
-  trato: [],
-  gostos: [],
-  rotina: [],
-  historia: [],
-};
-
 /** O que a IA precisa saber sobre cada assunto para fazer a pergunta. */
 export const SOBRE: Record<Assunto, string> = {
   estado: "como a pessoa está se sentindo hoje, no corpo e no humor",
@@ -68,7 +54,6 @@ export const SOBRE: Record<Assunto, string> = {
 };
 
 export const CONVITE = "Obrigado por me contar. Quer conversar mais um pouquinho?";
-export const OPCOES_DO_CONVITE = ["Quero conversar", "Agora não"];
 export const DESPEDIDA = "Obrigado pela conversa. Por hoje é isso. Quando quiser me contar algo, é só chamar.";
 export const ATE_AMANHA = "Obrigado! Amanhã a gente conversa mais.";
 
@@ -150,7 +135,6 @@ export type RespostaIA = {
   assuntos_cobertos: string[];
   assunto: string | null;
   pergunta: string | null;
-  respostas_rapidas: string[];
   quer_parar: boolean;
   engajado: boolean;
   urgente: boolean;
@@ -170,8 +154,6 @@ const umaPergunta = (texto: string) => {
   return (i === -1 ? texto : texto.slice(0, i + 1)).trim();
 };
 
-const opcoesValidas = (lista: string[]) => lista.map((o) => o.trim()).filter((o) => o && o.length <= 40).slice(0, 3);
-
 const juntar = (...partes: string[]) => partes.filter(Boolean).join(" ");
 
 const palavras = (t: string) => t.trim().split(/\s+/).filter(Boolean).length;
@@ -185,7 +167,7 @@ export function montarFala(passo: Passo, ia: RespostaIA | null, ultimaFala: stri
   const fim: Fala = { texto: juntar(reacao, DESPEDIDA), marca: { fase: "fim" } };
   const convite = (cobertos: Assunto[] = []): Fala => ({
     texto: juntar(reacao, CONVITE),
-    marca: { fase: "convite", opcoes: OPCOES_DO_CONVITE, cobertos },
+    marca: { fase: "convite", cobertos },
   });
 
   if (passo.tipo === "silencio") return { texto: ATE_AMANHA, marca: { fase: "solta" } };
@@ -198,7 +180,7 @@ export function montarFala(passo: Passo, ia: RespostaIA | null, ultimaFala: stri
     // só estica quando a pessoa está contando coisas, não respondendo por monossílabos
     const pergunta = ia?.pergunta ? umaPergunta(ia.pergunta) : "";
     if (!ia?.engajado || !pergunta || palavras(ultimaFala) < 4) return fim;
-    return { texto: juntar(reacao, pergunta), marca: { fase: "extra", opcoes: opcoesValidas(ia.respostas_rapidas) } };
+    return { texto: juntar(reacao, pergunta), marca: { fase: "extra" } };
   }
 
   const cobertos = passo.candidatos.filter((a) => ia?.assuntos_cobertos.includes(a));
@@ -208,10 +190,9 @@ export function montarFala(passo: Passo, ia: RespostaIA | null, ultimaFala: stri
   }
   const daIA = ia?.pergunta && restam.includes(ia.assunto as Assunto) ? umaPergunta(ia.pergunta) : "";
   const assunto = daIA ? (ia!.assunto as Assunto) : restam[0];
-  const opcoes = daIA && ia ? opcoesValidas(ia.respostas_rapidas) : [];
   return {
     texto: juntar(reacao, daIA || PERGUNTA[assunto]),
-    marca: { fase: passo.fase, assunto, cobertos, opcoes: opcoes.length ? opcoes : OPCOES[assunto] },
+    marca: { fase: passo.fase, assunto, cobertos },
   };
 }
 
@@ -220,6 +201,12 @@ const simples = (t: string) => t.toLowerCase().normalize("NFD").replace(/[̀-ͯ]
 const PARAR = /^(chega( por hoje)?|pode parar|quero parar|nao quero (mais )?conversar|agora nao|tchau)\b/;
 
 export const pedeParaParar = (texto: string) => PARAR.test(simples(texto));
+
+// a resposta inteira é uma recusa; "não dormi bem" é um relato, e não entra
+const RECUSA = /^(nao|hoje nao|agora nao|melhor nao|depois|mais tarde|cansei|(eu )?(estou|to) cansad[oa])( (quero|nao|obrigad[oa]|agora|hoje))*$/;
+
+/** Ao convite de continuar, sem botão: "não", "depois" ou "estou cansado" encerram. */
+export const recusouConvite = (texto: string) => RECUSA.test(simples(texto));
 
 const SINAIS_DE_CRISE = ["quero morrer", "me matar", "nao quero mais viver", "tirar a minha vida", "tirar minha vida"];
 const SINAIS_DE_URGENCIA = [

@@ -3,12 +3,12 @@ import assert from "node:assert/strict";
 import {
   ESSENCIAIS, LIMITE, PERGUNTA, CONVITE, DESPEDIDA,
   situacao, situacaoAoResponder, proximoPasso, montarFala, ordemDeConhecer, semPerguntas,
-  pedeParaParar, sinalDeUrgencia, falaDeUrgencia,
+  pedeParaParar, recusouConvite, sinalDeUrgencia, falaDeUrgencia,
 } from "../src/lib/roteiro-idoso.ts";
 
 const ia = (mais = {}) => ({
   reacao: "Que bom.", assuntos_cobertos: [], assunto: null, pergunta: null,
-  respostas_rapidas: [], quer_parar: false, engajado: true, urgente: false, ...mais,
+  quer_parar: false, engajado: true, urgente: false, ...mais,
 });
 const abertura = { fase: "essencial", assunto: "estado" };
 
@@ -106,6 +106,11 @@ test("para conhecer, começa pelo que menos sabemos", () => {
 test("reconhece quando a pessoa pede para parar", () => {
   for (const t of ["Chega por hoje", "chega!", "Agora não", "não quero mais conversar", "Tchau"]) assert.ok(pedeParaParar(t), t);
   for (const t of ["Não estou bem", "Estou cansado", "Ainda não comi"]) assert.ok(!pedeParaParar(t), t);
+});
+
+test("sem botão no convite, uma recusa escrita ou falada encerra", () => {
+  for (const t of ["Não", "não, obrigado", "agora não quero", "Depois", "mais tarde", "estou cansado", "melhor não"]) assert.ok(recusouConvite(t), t);
+  for (const t of ["Sim", "pode ser", "não dormi bem essa noite", "quero, sim", "depois do almoço eu caminhei"]) assert.ok(!recusouConvite(t), t);
 });
 
 test("sinais de urgência, sem confundir com a negação", () => {

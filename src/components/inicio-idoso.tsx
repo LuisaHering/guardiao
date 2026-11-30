@@ -13,10 +13,10 @@ import { horaBR } from "@/lib/medicacao";
 import { BotaoFalar, BotaoOuvir } from "@/components/voz";
 import { Recolhido } from "@/components/recolhido";
 import { conversaDeHoje, falaNaTela, levarResposta } from "@/lib/conversa-idoso";
-import { OPCOES, PERGUNTA, type Fala } from "@/lib/roteiro-idoso";
+import { PERGUNTA, type Fala } from "@/lib/roteiro-idoso";
 import { cn } from "@/lib/cn";
 
-const PRIMEIRA: Fala = { texto: PERGUNTA.estado, marca: { fase: "essencial", assunto: "estado", opcoes: OPCOES.estado } };
+const PRIMEIRA: Fala = { texto: PERGUNTA.estado, marca: { fase: "essencial", assunto: "estado" } };
 /** o que já tem botão próprio nesta tela não se repete em "Mais opções" */
 const COM_BOTAO = new Set(["/painel", "/conversa", "/familia"]);
 
@@ -65,8 +65,8 @@ export function InicioIdoso() {
     router.push("/conversa");
   }
 
-  // pergunta em aberto: dá para responder aqui mesmo
-  const perguntando = !!fala && ["essencial", "conhecer", "extra"].includes(fala.marca.fase);
+  // pergunta em aberto (o convite para continuar também é uma): dá para responder daqui
+  const perguntando = !!fala && ["essencial", "conhecer", "extra", "convite"].includes(fala.marca.fase);
   const mais = navFor(membership).filter((i) => !COM_BOTAO.has(i.href));
 
   return (
@@ -83,21 +83,14 @@ export function InicioIdoso() {
           <>
             <p className="text-2xl font-semibold leading-snug text-ink">{fala.texto}</p>
             <BotaoOuvir texto={fala.texto} />
-            {fala.marca.opcoes?.map((o) => (
-              <button key={o} type="button" onClick={() => responder(o)} className="flex min-h-[64px] items-center justify-center rounded-2xl border-2 border-subtle/50 bg-card px-4 py-2 text-center text-xl font-medium text-ink hover:bg-panel">
-                {o}
-              </button>
-            ))}
             <BotaoFalar rotulo="Responder falando" aoEnviar={responder} />
-            <Link href="/conversa" className="min-h-11 self-center px-3 py-2 text-lg text-subtle underline underline-offset-4">
+            <Link href="/conversa" className="flex min-h-[72px] items-center justify-center rounded-2xl border-2 border-subtle/50 bg-card px-4 text-xl font-semibold text-ink hover:bg-panel">
               Responder escrevendo
             </Link>
           </>
         ) : (
           <>
-            <p className="text-2xl font-semibold leading-snug text-ink">
-              {fala.marca.fase === "convite" ? fala.texto : "Já conversamos hoje. Quer me contar mais alguma coisa?"}
-            </p>
+            <p className="text-2xl font-semibold leading-snug text-ink">Já conversamos hoje. Quer me contar mais alguma coisa?</p>
             <Link href="/conversa" className="flex min-h-[72px] items-center justify-center rounded-2xl bg-primary px-4 text-center text-xl font-semibold text-white">
               Conversar com o Guardião
             </Link>

@@ -320,12 +320,12 @@ antiga, que aparece na tela. A visão 360 envia à IA o nome e os registros de s
 
 ## A tela e a conversa da pessoa cuidada
 
-A conversa é um **chat**, com o histórico do dia em balões grandes, respostas de um toque acima da
-caixa de escrever, microfone ao lado (o que foi entendido vai para a caixa, para conferir e enviar)
+A conversa é um **chat**, com o histórico do dia em balões grandes, **sem respostas prontas** (nem
+no convite para continuar: "não", "depois" ou "estou cansado" encerram), microfone ao lado (o que foi entendido vai para a caixa, para conferir e enviar)
 e "Chega por hoje" embaixo. (Uma versão com uma pergunta por tela foi descartada em 29/11/2026.)
 
-A tela inicial dela tem a pergunta do Guardião já visível, com respostas de um toque e "Responder
-falando", e três botões grandes: **Falar com a família**, **Meus remédios** (a mesma tela de quem
+A tela inicial dela tem a pergunta do Guardião já visível, com "Responder falando" e "Responder
+escrevendo", e três botões grandes: **Falar com a família**, **Meus remédios** (a mesma tela de quem
 cuida, com "Tomei" no lugar de "Dei") e **Preciso de ajuda** (192 e contatos de emergência). O
 resto fica em "Mais opções".
 

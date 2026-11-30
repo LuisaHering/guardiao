@@ -16,9 +16,9 @@ import {
   ordemDeConhecer,
   pedeParaParar,
   proximoPasso,
+  recusouConvite,
   sinalDeUrgencia,
   situacaoAoResponder,
-  OPCOES,
   PERGUNTA,
   SOBRE,
   type Fala,
@@ -94,7 +94,7 @@ async function quantoSabemos(supabase: SupabaseClient, idosoId: string) {
 function instrucaoDoPasso(passo: Passo) {
   if (passo.tipo === "perguntar") {
     return `Responda e faça a próxima pergunta. Assuntos que faltam, em ordem de prioridade:
-${passo.candidatos.map((a) => `- ${a}: ${SOBRE[a]} (pergunta de exemplo: ${PERGUNTA[a]}${OPCOES[a].length ? ` | respostas de um toque: ${OPCOES[a].join(", ")}` : ""})`).join("\n")}
+${passo.candidatos.map((a) => `- ${a}: ${SOBRE[a]} (pergunta de exemplo: ${PERGUNTA[a]})`).join("\n")}
 Em "assuntos_cobertos", liste os códigos que a última fala da pessoa JÁ respondeu. Em "assunto", o primeiro da lista que ela ainda não respondeu, e em "pergunta", a pergunta sobre ele.`;
   }
   if (passo.tipo === "esticar") {
@@ -158,17 +158,17 @@ export async function POST(req: NextRequest) {
       .maybeSingle();
     if (vinculo?.papel !== "idoso") throw new ErroIA("Esta conversa é da própria pessoa cuidada.", 403);
 
-    const acao = corpo?.acao === "continuar" || corpo?.acao === "parar" ? (corpo.acao as "continuar" | "parar") : "enviar";
+    const acao = corpo?.acao === "parar" ? "parar" : "enviar";
     const digitado = typeof corpo?.texto === "string" ? corpo.texto.trim() : "";
     if (digitado.length > MAX_TEXTO) throw new ErroIA("A mensagem ficou grande demais. Conte em partes.", 413);
-    const texto = acao === "parar" ? "Chega por hoje" : acao === "continuar" ? "Quero conversar" : digitado;
+    const texto = acao === "parar" ? "Chega por hoje" : digitado;
 
     const { id, linhas } = await conversaDeHoje(supabase, idoso.id, user.id);
     const doGuardiao = () => linhas.filter((l) => l.papel_emissor === "assistant" && l.meta);
 
     // A primeira pergunta do dia é pronta: aparece na hora, sem gastar a IA.
     if (!doGuardiao().length) {
-      const abertura: Fala = { texto: PERGUNTA.estado, marca: { fase: "essencial", assunto: "estado", opcoes: OPCOES.estado } };
+      const abertura: Fala = { texto: PERGUNTA.estado, marca: { fase: "essencial", assunto: "estado" } };
       await guardarDoGuardiao(supabase, id, abertura);
       linhas.push({ papel_emissor: "assistant", conteudo: abertura.texto, meta: abertura.marca });
     }
@@ -193,7 +193,7 @@ export async function POST(req: NextRequest) {
     const sinal = sinalDeUrgencia(texto);
     if (sinal) {
       fala = await urgencia(sinal);
-    } else if (acao === "parar" || pedeParaParar(texto)) {
+    } else if (acao === "parar" || pedeParaParar(texto) || (marcas.at(-1)?.fase === "convite" && recusouConvite(texto))) {
       fala = montarFala({ tipo: "despedida" }, null, texto);
     } else {
       const { agora, aceitando } = situacaoAoResponder(marcas);

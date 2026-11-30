@@ -1,8 +1,8 @@
 "use client";
 
-// A conversa, como a própria pessoa cuidada a vê: um chat de letra grande, com respostas de
-// um toque, microfone e "Chega por hoje" à mão. Quem decide a próxima pergunta e o limite
-// do dia é o servidor (lib/roteiro-idoso).
+// A conversa, como a própria pessoa cuidada a vê: um chat de letra grande, com microfone e
+// "Chega por hoje" à mão. A pessoa responde com as palavras dela, sem respostas prontas.
+// Quem decide a próxima pergunta e o limite do dia é o servidor (lib/roteiro-idoso).
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -16,11 +16,9 @@ import { NOME_PROVEDOR } from "@/lib/ai/nome-provedor";
 import { conversaDeHoje, falaNaTela, pegarResposta, type FalaDeHoje } from "@/lib/conversa-idoso";
 import type { Fala } from "@/lib/roteiro-idoso";
 
-type Acao = "enviar" | "continuar" | "parar";
+type Acao = "enviar" | "parar";
 
-const resposta =
-  "min-h-12 rounded-full border-2 border-primary bg-card px-5 py-2 text-lg font-medium text-ink hover:bg-panel disabled:opacity-50";
-const DITO: Record<Acao, string> = { enviar: "", continuar: "Quero conversar", parar: "Chega por hoje" };
+const DITO: Record<Acao, string> = { enviar: "", parar: "Chega por hoje" };
 const ROTULO_LIGAR: Record<string, string> = { "192": "Ligar 192 (SAMU)", "188": "Ligar 188 (CVV)" };
 
 /** Quem lê, dito para a pessoa: o nome de quem administra. */
@@ -165,22 +163,6 @@ export function ConversaIdoso() {
 
       {erro && <p className="text-lg text-danger" role="alert">{erro}</p>}
 
-      {!pensando && fase === "convite" ? (
-        <div className="flex flex-wrap gap-2">
-          <button type="button" onClick={() => enviar("", "continuar")} className={resposta}>Quero conversar</button>
-          <button type="button" onClick={() => enviar("", "parar")} className={resposta}>Agora não</button>
-        </div>
-      ) : (
-        !pensando &&
-        !!ultima?.marca.opcoes?.length && (
-          <div className="flex flex-wrap gap-2" aria-label="Respostas de um toque">
-            {ultima.marca.opcoes.map((o) => (
-              <button key={o} type="button" onClick={() => enviar(o)} className={resposta}>{o}</button>
-            ))}
-          </div>
-        )
-      )}
-
       <form onSubmit={mandar} className="flex flex-wrap items-center gap-2">
         <BotaoMicrofone ocupado={pensando} aoEntender={setTexto} />
         <textarea
@@ -204,7 +186,7 @@ export function ConversaIdoso() {
       </form>
 
       <div className="flex flex-col items-center gap-1">
-        {!acabou && fase !== "convite" && (
+        {!acabou && (
           <button type="button" disabled={pensando} onClick={() => enviar("", "parar")} className="min-h-10 px-3 text-lg text-subtle underline underline-offset-4 disabled:opacity-50">
             Chega por hoje
           </button>
