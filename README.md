@@ -67,14 +67,16 @@ A primeira semana foi de idealização do projeto (definição de tema, cliente 
 - Remédios com horários e frequência, cada dose registrada à parte; o que quem não administra adiciona, muda ou suspende vale na hora, e o administrador recebe um pop-up para aprovar ou negar (negar desfaz)
 - Tela Hoje de quem cuida, pensada para o celular: checklist do dia e botões grandes; o administrador cria tarefas diárias, semanais ou de uma vez só
 - Ida ao médico para quem cuida: gravar a consulta (com proteções e aviso de interrupção) ou contar o que o médico disse, documentos para levar, foto de papéis e volta marcada que vira tarefa
-- Contar como foi o dia com uma pergunta por tela, incluindo como a pessoa estava; doente ou com dor pede a queixa, guarda como sintoma e avisa o administrador
+- Contar como foi o dia com uma pergunta por tela (a mesma para quem cuida e para a família), incluindo como a pessoa estava; doente ou com dor pede a queixa, guarda como sintoma e avisa a família
+- Sintoma novo também em uma pergunta por tela; anotar um sintoma avisa a família, com urgência quando é forte
+- Modo cuidar: alguém da família vê o aplicativo como quem cuida, só no próprio aparelho, até sair ou até a meia-noite
 - Foto do dia: quem cuida tira a foto pela tela Hoje, a família vê no painel; armazenamento privado, sem local da foto e sem envio à IA
 - Atalho na tela Hoje para enviar uma receita ou um pedido de exame novo: a IA lê, quem enviou confere tudo com uma pergunta por tela, o confirmado vale na hora e o administrador, olhando a foto, marca que está tudo certo ou corrige
 - Exames: pedidos e resultados (o resultado entra com ou sem pedido). Do pedido ao resultado: falta marcar em destaque, tarefa no dia com o preparo escrito, aviso na véspera, resultado em foto ou PDF e aba Exames para quem cuida, com os valores
 - Quem cuida pode conferir os valores de um resultado, um por tela e olhando o papel, ou pedir a um familiar; só é guardado se todos conferirem. O exame só fica pronto com os valores conferidos (ou marcado pela família como laudo sem números)
 - Pedidos para os familiares: quem cuida ou a pessoa cuidada pede à família toda ou a alguém; quem recebe responde "eu resolvo" e depois "feito"; quem pediu pode apagar quando quiser
 - Apagar o que foi enviado errado (receita, pedido ou resultado), com a lista do que sai junto: antes de a família aceitar, apaga na hora; depois, o administrador precisa confirmar
-- Menu por papel (o cuidador vê só o operacional) e navegação adaptada ao celular
+- Menu por papel (quem cuida não vê a leitura clínica da IA nem as diretivas) e navegação adaptada ao celular
 - Chat de cuidado com resposta em fluxo e autoria em cada fala, check-in diário conduzido pela IA e proposta de registros a partir da conversa (cada item mostra quem disse e a fala de origem; nada entra sem confirmação)
 
 ### Próximo

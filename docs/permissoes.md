@@ -265,7 +265,8 @@ tarefas, pauta e perfil ficam em "Acompanhamento", recolhido. Cada informação 
 O painel da própria pessoa cuidada não mudou.
 
 As novidades são **frases montadas por regra**, sem IA (`src/lib/novidades.ts`, com testes). Os
-**alertas não lidos** têm um quadro próprio no painel. Em "Precisa de você", as revisões do
+**alertas não lidos** têm um quadro próprio no painel do computador; no celular ficam no sino e na tela
+Alertas. Em "Precisa de você", as revisões do
 administrador abrem o mesmo pop-up; pedidos para a família entram
 só quando esperam por quem está vendo; apagar um pedido fica na página de pedidos.
 
