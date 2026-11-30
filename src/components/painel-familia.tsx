@@ -14,6 +14,7 @@ import { ExamesForaDaFaixa } from "@/components/exames-fora-da-faixa";
 import { ResumoTarefas } from "@/components/resumo-tarefas";
 import { CompletudePerfil } from "@/components/completude-perfil";
 import { IACarregando } from "@/components/ia-carregando";
+import { LinhaVouCuidar } from "@/components/modo-cuidar";
 import { resumoDoPainel } from "@/lib/resumo-curto";
 import { diaContadoEm, humorDaEntrada, linksDasFotos, queixaDaEntrada, type LigadosAEntrada } from "@/lib/diario";
 import { COLUNAS_DOSE, COLUNAS_REMEDIO, hojeBR, resumoDoDia, somarDias, type RegistroDose, type Remedio } from "@/lib/medicacao";
@@ -282,8 +283,9 @@ export function PainelFamilia() {
     <div className="flex flex-col gap-6 lg:grid lg:grid-cols-5 lg:items-start">
       {/* No celular as duas colunas se desfazem e vale a ordem abaixo (order-1 a 5). */}
       <div className="contents lg:col-span-3 lg:flex lg:flex-col lg:gap-6">
-        <div className="order-1">
+        <div className="order-1 flex flex-col gap-2">
           <ComoEsta dados={dados} nome={membership?.idosoNome ?? "a pessoa"} />
+          {clinico && <LinhaVouCuidar />}
         </div>
         {clinico && (
           <div className="order-3">

@@ -15,6 +15,6 @@ test("da família: não promete aviso a quem pode não existir", () => {
 });
 
 test("alguém da família cuidando hoje continua sendo da família", () => {
-  const m = { role: "cuidador", admin: false, modoCuidar: { vista: "cuidar", dia: "2026-11-29", real: { role: "familiar", admin: true } } };
+  const m = { role: "cuidador", admin: false, modoCuidar: { dia: "2026-11-29", real: { role: "familiar", admin: true } } };
   assert.match(fraseDeAviso(m).depois, /^Se houver outros familiares/);
 });

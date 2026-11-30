@@ -6,7 +6,6 @@ import { Dashboard } from "@/components/dashboard";
 import { PrimeirosPassos } from "@/components/primeiros-passos";
 import { HojeCuidadora } from "@/components/hoje-cuidadora";
 import { PainelFamilia } from "@/components/painel-familia";
-import { BotaoCuidar } from "@/components/modo-cuidar";
 
 export default async function PainelPage() {
   const membership = await getMembership();
@@ -46,8 +45,6 @@ export default async function PainelPage() {
           Pedidos para os familiares
         </Link>
       )}
-
-      {familiar && !membership.modoCuidar && <BotaoCuidar />}
 
       <PrimeirosPassos />
 

@@ -10,7 +10,7 @@ import { cn } from "@/lib/cn";
 import { SinoAlertas } from "@/components/sino-alertas";
 import { BoasVindas } from "@/components/boas-vindas";
 import { PopupRevisao } from "@/components/popup-revisao";
-import { ComoDeVerdade, FaixaCuidando } from "@/components/modo-cuidar";
+import { ComoDeVerdade, LinhaModoCuidar } from "@/components/modo-cuidar";
 import { BarraCuidadora } from "@/components/barra-cuidadora";
 import { GravacaoProvider } from "@/components/gravacao";
 import { EVENTO_BOAS_VINDAS } from "@/lib/onboarding";
@@ -94,7 +94,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const comBarra = membership?.role === "cuidador";
   const rotuloDoPapel = !membership
     ? ""
-    : membership.modoCuidar?.vista === "cuidar"
+    : membership.modoCuidar
       ? "Familiar · cuidando"
       : `${roleLabels[membership.role]}${membership.admin ? " · admin" : ""}`;
 
@@ -187,7 +187,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           )}
         </header>
 
-        <FaixaCuidando />
+        <LinhaModoCuidar />
 
         {menuAberto && (
           <div
