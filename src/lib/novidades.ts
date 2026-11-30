@@ -111,10 +111,24 @@ export function fotoEmDestaque(entradas: Entrada[]): Entrada | null {
   return entradas.filter((e) => e.foto_url).sort((a, b) => b.data.localeCompare(a.data))[0] ?? null;
 }
 
-/** Como a pessoa estava hoje: o registro mais recente do dia. */
-export function humorDeHoje(entradas: Entrada[], hoje: string): Entrada | null {
+/** Um humor guardado sem anotação do diário (por exemplo, o aceito a partir de uma conversa). */
+export type HumorAvulso = { data: string; humor: string };
+
+/**
+ * Como a pessoa estava, no registro mais recente de hoje, venha ele de uma anotação do
+ * diário ou avulso. `id` é o da anotação; null quando é avulso.
+ */
+export function humorDeHoje(
+  entradas: Entrada[],
+  hoje: string,
+  avulsos: HumorAvulso[] = [],
+): { id: string | null; data: string; humor: string } | null {
+  const todos = [
+    ...entradas.flatMap((e) => (e.humor ? [{ id: e.id as string | null, data: e.data, humor: e.humor }] : [])),
+    ...avulsos.map((h) => ({ id: null, data: h.data, humor: h.humor })),
+  ];
   return (
-    entradas.filter((e) => e.humor && diaDe(e.data) === hoje).sort((a, b) => b.data.localeCompare(a.data))[0] ?? null
+    todos.filter((h) => diaDe(h.data) === hoje).sort((a, b) => new Date(b.data).getTime() - new Date(a.data).getTime())[0] ?? null
   );
 }
 

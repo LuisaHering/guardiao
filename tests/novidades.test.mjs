@@ -115,3 +115,13 @@ test("humor de hoje e nome dos dias no horário de Brasília", () => {
   assert.equal(rotuloDoDia("2026-11-30", "2026-12-01"), "Ontem");
   assert.equal(rotuloDoDia("2026-11-25", "2026-11-29"), "25/11");
 });
+
+test("humor avulso, como o aceito de uma conversa, também conta como o humor de hoje", () => {
+  const avulso = { data: "2026-11-29T15:00:00+00:00", humor: "bem" };
+  assert.deepEqual(humorDeHoje([], "2026-11-29", [avulso]), { id: null, ...avulso });
+  const antes = entrada({ id: "a", data: "2026-11-29T13:00:00Z", humor: "🙂 Bem" });
+  assert.equal(humorDeHoje([antes], "2026-11-29", [avulso]).humor, "bem");
+  const depois = entrada({ id: "d", data: "2026-11-29T18:00:00Z", humor: "🙂 Bem" });
+  assert.equal(humorDeHoje([depois], "2026-11-29", [avulso]).id, "d");
+  assert.equal(humorDeHoje([], "2026-11-30", [avulso]), null);
+});

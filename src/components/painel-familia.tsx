@@ -14,7 +14,7 @@ import type { ItemDePauta } from "@/components/pauta-em-aberto";
 import { IACarregando } from "@/components/ia-carregando";
 import { LinhaVouCuidar } from "@/components/modo-cuidar";
 import { resumoDoPainel } from "@/lib/resumo-curto";
-import { diaContadoEm, humorDaEntrada, linksDasFotos, queixaDaEntrada, type LigadosAEntrada } from "@/lib/diario";
+import { diaContadoEm, humorDaEntrada, linksDasFotos, queixaDaEntrada, textoDoHumor, type LigadosAEntrada } from "@/lib/diario";
 import { COLUNAS_DOSE, COLUNAS_REMEDIO, hojeBR, resumoDoDia, somarDias, type RegistroDose, type Remedio } from "@/lib/medicacao";
 import {
   diaDe,
@@ -68,7 +68,7 @@ async function carregar(idosoId: string, clinico: boolean): Promise<Dados> {
   const { data: auth } = await supabase.auth.getUser();
   const eu = auth.user?.id ?? "";
 
-  const [diario, sintomas, meds, tarefas, consultas, exames, pedidos, contado, visao, idoso, pauta, voltas, paraMarcar] =
+  const [diario, sintomas, meds, tarefas, consultas, exames, pedidos, contado, visao, idoso, pauta, voltas, paraMarcar, avulsos] =
     await Promise.all([
       supabase
         .from("entrada_diario")
@@ -104,6 +104,8 @@ async function carregar(idosoId: string, clinico: boolean): Promise<Dados> {
       supabase.from("item_pauta").select("id, titulo, detalhe").eq("idoso_id", idosoId).is("resolvido_em", null).is("deleted_at", null).order("created_at", { ascending: false }).limit(20),
       supabase.from("consulta").select("retorno_em").eq("idoso_id", idosoId).is("deleted_at", null).gte("retorno_em", hoje).order("retorno_em").limit(1),
       supabase.from("consulta_agendar").select("status, dia").eq("idoso_id", idosoId).in("status", ["falta_marcar", "marcada"]),
+      // humor sem anotação do diário, como o aceito a partir de uma conversa
+      supabase.from("humor").select("data, humor").eq("idoso_id", idosoId).is("entrada_id", null).is("deleted_at", null).gte("data", `${hoje}T00:00:00-03:00`).limit(20),
     ]);
 
   const remedios = (meds.data ?? []) as unknown as Remedio[];
@@ -172,8 +174,12 @@ async function carregar(idosoId: string, clinico: boolean): Promise<Dados> {
   const nome = (id: string | null) => (id === eu ? "Você" : (id && nomes[id]) || "Alguém");
 
   const destaque = fotoEmDestaque(entradas);
-  const comHumor = humorDeHoje(entradas, hoje);
-  const novidades = montarNovidades(r, { nome, fotoNoTopo: destaque?.id, humorNoTopo: comHumor?.id });
+  const comHumor = humorDeHoje(
+    entradas,
+    hoje,
+    ((avulsos.data ?? []) as { data: string; humor: string }[]).map((h) => ({ data: h.data, humor: textoDoHumor(h.humor ?? "") })),
+  );
+  const novidades = montarNovidades(r, { nome, fotoNoTopo: destaque?.id, humorNoTopo: comHumor?.id ?? undefined });
   const caminhos = [destaque?.foto_url, ...novidades.map((n) => n.foto)].filter(Boolean) as string[];
   const links = await linksDasFotos(supabase, caminhos);
 
@@ -366,9 +372,12 @@ function ComoEsta({ dados, nome }: { dados: Dados; nome: string }) {
           <div className="flex min-w-0 flex-1 flex-col justify-center gap-3">
             <h2 className="text-xl font-semibold leading-tight text-ink">Como {nome} está</h2>
             {dados.humor ? (
-              <span className="w-fit rounded-full bg-primary-soft px-3 py-1 text-base font-medium text-primary">{dados.humor}</span>
+              <span className="block w-fit rounded-full bg-primary-soft px-3 py-1 text-base font-medium text-primary first-letter:uppercase">{dados.humor}</span>
             ) : (
-              <p className="text-sm text-subtle">Hoje ainda não contaram como está.</p>
+              // o rodapé diz se o dia foi contado: esta frase não pode contradizer
+              <p className="text-sm text-subtle">
+                {dados.diaContado ? "O dia de hoje foi contado, sem dizer o humor." : "Hoje ainda não contaram como está."}
+              </p>
             )}
             {foto && (
               <div className="text-sm text-subtle">
