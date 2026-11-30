@@ -351,9 +351,15 @@ nome. Na conversa dela só ela escreve: o administrador lê e propõe registros,
 hoje" de outra pessoa nunca reaproveita a dela. As conversas começadas pelos outros continuam como antes
 (`20261129210000_conversa_do_idoso.sql`, testada na migração).
 
-**Registros:** nada vira registro sozinho. A IA propõe registros a partir da conversa, com a frase
-que ela disse, e só entra o que for aceito ("Propor registros", na Conversa). A pessoa cuidada não
-vê esse formulário.
+**Registros:** nada vira registro sozinho. **Ao fim da conversa dela, a IA monta sozinha as
+propostas**, cada uma com a frase que ela disse (depois da resposta, para ela não esperar). Se ela só
+fechar o aplicativo, a conversa parada há 30 minutos é lida quando o administrador abre o painel
+(isso envia a conversa à IA). **Só o administrador** vê a lista: em "Precisa de você" e num aviso
+sem o que foi dito. Ele edita, marca o que entra ou escolhe "Não registrar nada". O que foi decidido
+não volta, e o registro leva **a data em que foi dito**, não a do aceite. O que for aceito segue as
+regras de cada registro (um sintoma, por exemplo, avisa a família). A pessoa cuidada não vê o
+formulário, e a tela dela diz que o administrador escolhe o que anotar
+(`20261130090000_propostas_da_conversa.sql`, testada na migração).
 
 **Voz:** "Falar" usa o reconhecimento de voz do navegador, que pode enviar o áudio à empresa do
 navegador (no Android, o Google). O que foi entendido aparece para conferir antes de enviar.

@@ -11,6 +11,7 @@ function destinoDe(a: ReferenciaDoAlerta): Destino | null {
   if (a.referencia_tipo === "pedido_familia") return { href: "/familia", rotulo: "Abrir o pedido", frase: /\s*Abra Pedidos da família\.$/ };
   if (a.tipo === "documento_enviado") return { href: "/documentos", rotulo: "Abrir Documentos", frase: /\s*Veja em Documentos\.$/ };
   if (a.tipo === "sintoma_novo") return { href: "/sintomas", rotulo: "Ver os sintomas" };
+  if (a.tipo === "propostas_conversa") return { href: "/conversa?revisar=1", rotulo: "Revisar os registros" };
   return null;
 }
 

@@ -4,6 +4,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Proposta } from "@/lib/propostas";
+import { diaBR } from "@/lib/data-br";
 
 const MOTIVOS: Record<string, string> = {
   esqueceu: "esqueceu",
@@ -26,6 +27,9 @@ export async function gravarProposta(
     confirmado: true,
   };
   const d = p.dados;
+  // sem a data da fala (proposta antiga), vale a de agora, que é o padrão do banco
+  const quando = p.quando ?? new Date().toISOString();
+  const dataDoRegistro = { data: quando };
   const t = (campo: string, original: string | null) =>
     (textoEditado?.[campo] ?? original ?? "").trim() || null;
 
@@ -52,6 +56,7 @@ export async function gravarProposta(
       idoso_id: idosoId,
       autor_id: p.autorId,
       humor: t("valor", d.valor),
+      ...dataDoRegistro,
       ...origem,
     }));
   } else if (d.tipo === "diario") {
@@ -61,6 +66,7 @@ export async function gravarProposta(
       alimentacao: t("alimentacao", d.alimentacao),
       sono: t("sono", d.sono),
       ocorrencias: t("ocorrencias", d.ocorrencias),
+      ...dataDoRegistro,
       ...origem,
     }));
   } else if (d.tipo === "sintoma") {
@@ -69,6 +75,7 @@ export async function gravarProposta(
       autor_id: p.autorId,
       descricao: t("descricao", d.descricao),
       gravidade: d.gravidade,
+      ...dataDoRegistro,
       ...origem,
     }));
   } else if (d.tipo === "sintoma_resolvido") {
@@ -76,13 +83,13 @@ export async function gravarProposta(
     ({ error: erro } = await supabase
       .from("sintoma")
       .update({
-        resolvido_em: new Date().toISOString(),
+        resolvido_em: quando,
         resolvido_por: p.autorId,
         resolvido_mensagem_id: p.mensagemId,
       })
       .eq("id", d.sintomaId));
   } else if (d.tipo === "medicacao") {
-    const hoje = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
+    const hoje = diaBR(quando);
     // INSERT, nunca por cima: se a dose ja foi registrada por alguem, nada e alterado.
     const { error } = await supabase.from("registro_medicacao").insert({
       medicacao_id: d.medicacaoId,

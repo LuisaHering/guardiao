@@ -3,12 +3,13 @@
 // (lib/roteiro-idoso). Nada daqui vira registro: as propostas saem depois, na Conversa, e
 // só entram com aceite.
 
-import type { NextRequest } from "next/server";
+import { after, type NextRequest } from "next/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { exigirMembro, respostaErro } from "@/lib/ai/acesso";
 import { ErroIA } from "@/lib/ai/comum";
 import { extrair } from "@/lib/ai/ia";
 import { TurnoIdosoSchema } from "@/lib/ai/schemas";
+import { guardarPropostas } from "@/lib/ai/propostas-automaticas";
 import { hojeBR, MODELO_CHAT, montarContexto, type ContextoChat } from "@/lib/ai/chat";
 import { diaBR } from "@/lib/data-br";
 import {
@@ -223,6 +224,18 @@ export async function POST(req: NextRequest) {
     }
 
     await guardarDoGuardiao(supabase, id, fala);
+    // Fim da conversa (ou algo dito depois dele): as propostas são montadas depois da
+    // resposta, para ela não esperar, e ficam para o administrador aceitar.
+    if (["fim", "urgente", "solta"].includes(fala.marca.fase)) {
+      after(async () => {
+        try {
+          await guardarPropostas(supabase, idoso.id, id);
+        } catch (e) {
+          // o painel do administrador tenta de novo (rota /api/conversa/pendentes)
+          console.error("[conversa do idoso] não consegui montar as propostas:", e instanceof Error ? e.message : e);
+        }
+      });
+    }
     return Response.json({ fala, dia: diaBR(new Date().toISOString()) });
   } catch (e) {
     return respostaErro(e);

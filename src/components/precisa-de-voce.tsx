@@ -3,7 +3,7 @@
 // O que está esperando a pessoa da família. Só aparece quando há alguma coisa, e o que está
 // aqui não se repete nas novidades.
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui";
@@ -16,6 +16,9 @@ import { CartaoPedidoFamilia } from "@/components/pedidos-familia";
 import { COLUNAS_CONSULTA_MARCAR, EVENTO_CONSULTAS_MARCAR, type ConsultaMarcar } from "@/lib/consultas-marcar";
 import { reabrirRevisoes } from "@/components/popup-revisao";
 import { cn } from "@/lib/cn";
+import { useRole } from "@/lib/role-context";
+import { quandoFoi } from "@/lib/novidades";
+import { hojeBR } from "@/lib/medicacao";
 
 type Dados = {
   /** frases do que está no pop-up de revisão (só administrador) */
@@ -26,6 +29,8 @@ type Dados = {
   eu: string;
   exames: PedidoExame[];
   consultas: ConsultaMarcar[];
+  /** propostas de registro das conversas da pessoa cuidada (só administrador) */
+  conversas: { conversa: string; quantas: number; temSintoma: boolean; ate: string }[];
 };
 
 const MUDOU = { novo: "adicionou", alterar: "mudou", suspender: "suspendeu" } as const;
@@ -48,6 +53,27 @@ const atalho = "inline-flex h-11 items-center rounded-lg border border-line bg-c
 export function PrecisaDeVoce({ idosoId, admin }: { idosoId: string; admin: boolean }) {
   const [dados, setDados] = useState<Dados | null>(null);
   const [versao, setVersao] = useState(0);
+  const nome = useRole()?.idosoNome ?? "quem você cuida";
+  const leuParadas = useRef(false);
+
+  // Conversa que acabou sem despedida: é lida quando o administrador abre o painel.
+  useEffect(() => {
+    if (!admin || leuParadas.current) return;
+    leuParadas.current = true;
+    (async () => {
+      try {
+        const r = await fetch("/api/conversa/pendentes", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ idosoId }),
+        });
+        const j = await r.json().catch(() => null);
+        if (j?.lidas) setVersao((v) => v + 1);
+      } catch {
+        // sem conexão: fica para a próxima vez
+      }
+    })();
+  }, [idosoId, admin]);
 
   useEffect(() => {
     const atualizar = () => setVersao((v) => v + 1);
@@ -86,6 +112,15 @@ export function PrecisaDeVoce({ idosoId, admin }: { idosoId: string; admin: bool
             .eq("status", "falta_marcar")
             .order("falta_desde"),
         ]);
+      const { data: propostas } = admin
+        ? await supabase
+            .from("proposta_conversa")
+            .select("conversa_id, propostas, ate_mensagem")
+            .eq("idoso_id", idosoId)
+            .eq("status", "pendente")
+            .order("ate_mensagem", { ascending: false })
+            .limit(5)
+        : { data: [] };
       if (cancelado) return;
 
       // O que veio de uma foto é decidido junto com ela, não remédio por remédio.
@@ -108,6 +143,15 @@ export function PrecisaDeVoce({ idosoId, admin }: { idosoId: string; admin: bool
         nomes: familia?.nomes ?? {},
         exames: (exames ?? []) as unknown as PedidoExame[],
         consultas: (consultas ?? []) as ConsultaMarcar[],
+        conversas: (propostas ?? []).map((p) => {
+          const lista = (p.propostas ?? []) as { dados?: { tipo?: string } }[];
+          return {
+            conversa: p.conversa_id as string,
+            quantas: lista.length,
+            temSintoma: lista.some((x) => x.dados?.tipo === "sintoma"),
+            ate: p.ate_mensagem as string,
+          };
+        }),
       });
     })();
     return () => {
@@ -120,7 +164,8 @@ export function PrecisaDeVoce({ idosoId, admin }: { idosoId: string; admin: bool
   // Um exame que já está num pedido de conferência não aparece duas vezes.
   const noPedido = new Set(dados.pedidos.map((p) => p.pedido_exame_id).filter(Boolean));
   const exames = dados.exames.filter((e) => !noPedido.has(e.id));
-  const total = dados.revisoes.length + dados.remedios.length + dados.pedidos.length + exames.length + dados.consultas.length;
+  const total =
+    dados.revisoes.length + dados.remedios.length + dados.pedidos.length + exames.length + dados.consultas.length + dados.conversas.length;
   if (total === 0) return null;
 
   return (
@@ -142,6 +187,16 @@ export function PrecisaDeVoce({ idosoId, admin }: { idosoId: string; admin: bool
           <Button className="h-11" onClick={reabrirRevisoes}>Revisar</Button>
         </Cartao>
       )}
+
+      {dados.conversas.map((c) => (
+        <Cartao
+          key={c.conversa}
+          titulo={`Conversa de ${nome}: ${c.quantas} ${c.quantas === 1 ? "registro" : "registros"} para revisar`}
+          detalhe={`${quandoFoi(c.ate, hojeBR())}${c.temSintoma ? " · fala de um sintoma" : ""}`}
+        >
+          <Link href={`/conversa?revisar=${c.conversa}`} className={atalho}>Revisar</Link>
+        </Cartao>
+      ))}
 
       {dados.remedios.length > 0 && (
         <Cartao

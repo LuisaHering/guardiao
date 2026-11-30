@@ -17,6 +17,8 @@ export type Proposta = {
   dados: DadosProposta;
   /** fala de onde saiu (FK para mensagem) */
   mensagemId: string;
+  /** quando foi dito: é a data do registro, mesmo que o aceite venha dias depois */
+  quando?: string | null;
   /** quem disse */
   autorId: string | null;
   autorNome: string;

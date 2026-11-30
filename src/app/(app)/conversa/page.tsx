@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { useRole } from "@/lib/role-context";
 import { Badge, Button, Card } from "@/components/ui";
@@ -107,6 +108,11 @@ function ConversaDaRede() {
   const [aviso, setAviso] = useState<string | null>(null);
 
   const fim = useRef<HTMLDivElement>(null);
+  // a lista que o Guardião montou sozinho e espera o aceite (só administrador)
+  const [pendenteId, setPendenteId] = useState<string | null>(null);
+  const revisar = useSearchParams().get("revisar");
+  const abriuRevisao = useRef(false);
+  const cartaoDeRegistro = useRef<HTMLDivElement>(null);
 
   const carregarLista = useCallback(async () => {
     if (!idosoId) return;
@@ -163,11 +169,37 @@ function ConversaDaRede() {
     fim.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [mensagens, parcial]);
 
+  // quem chega pelo "Revisar" do painel ou pelo aviso já encontra a conversa e a lista
+  useEffect(() => {
+    if (!revisar || abriuRevisao.current || !membership?.admin || !idosoId || !meuId) return;
+    abriuRevisao.current = true;
+    (async () => {
+      let alvo = revisar === "1" ? "" : revisar;
+      if (!alvo) {
+        const { data } = await supabase.from("proposta_conversa").select("conversa_id").eq("idoso_id", idosoId).eq("status", "pendente").order("ate_mensagem").limit(1);
+        alvo = (data?.[0]?.conversa_id as string | undefined) ?? "";
+      }
+      if (!alvo) return;
+      const { data: c } = await supabase.from("conversa").select("id, iniciada_por, tipo, status, data_referencia, created_at").eq("id", alvo).maybeSingle();
+      if (!c) return;
+      await abrir(c as Conversa);
+      window.setTimeout(() => cartaoDeRegistro.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 300);
+    })();
+  });
+
   function limparRevisao() {
     setPropostas(null);
     setMarcadas({});
     setEdicoes({});
     setAviso(null);
+    setPendenteId(null);
+  }
+
+  function mostrarPropostas(lista: Proposta[], semAproveitar: number) {
+    setPropostas(lista);
+    setDescartadas(semAproveitar);
+    setMarcadas(Object.fromEntries(lista.map((p) => [p.id, !p.jaRegistrado])));
+    setEdicoes({});
   }
 
   async function abrir(c: Conversa) {
@@ -175,6 +207,23 @@ function ConversaDaRede() {
     setErro(null);
     limparRevisao();
     await carregarMensagens(c.id);
+    if (!membership?.admin) return;
+    const { data } = await supabase.from("proposta_conversa").select("id, propostas").eq("conversa_id", c.id).eq("status", "pendente").maybeSingle();
+    if (data) {
+      setPendenteId(data.id as string);
+      mostrarPropostas(data.propostas as Proposta[], 0);
+    }
+  }
+
+  /** Fecha a lista que esperava; se sobrou algo que não gravou, só isso continua esperando. */
+  async function decidir(sobrou: Proposta[] = []) {
+    if (!pendenteId) return;
+    const { error } = await supabase
+      .from("proposta_conversa")
+      .update(sobrou.length ? { propostas: sobrou } : { status: "revisada" })
+      .eq("id", pendenteId);
+    if (error) setErro("Registrei, mas não consegui fechar a lista. Confira antes de registrar de novo.");
+    else if (!sobrou.length) setPendenteId(null);
   }
 
   /** Envia uma fala (ou so pede a abertura da IA, quando texto vem vazio) e le a resposta em fluxo. */
@@ -274,11 +323,7 @@ function ConversaDaRede() {
       if (!resp.ok) {
         setErro(j.erro ?? "Não consegui ler a conversa.");
       } else {
-        const lista = j.propostas as Proposta[];
-        setPropostas(lista);
-        setDescartadas(j.descartadas ?? 0);
-        setMarcadas(Object.fromEntries(lista.map((p) => [p.id, !p.jaRegistrado])));
-        setEdicoes({});
+        mostrarPropostas(j.propostas as Proposta[], j.descartadas ?? 0);
       }
     } catch {
       setErro("Sem conexão com o servidor. Tente de novo.");
@@ -293,6 +338,7 @@ function ConversaDaRede() {
     let ok = 0;
     const falhas: string[] = [];
     const restantes: Proposta[] = [];
+    const naoGravadas: Proposta[] = [];
     for (const p of propostas) {
       if (!marcadas[p.id]) {
         restantes.push(p);
@@ -303,8 +349,11 @@ function ConversaDaRede() {
       else {
         falhas.push(r.erro ?? "erro");
         restantes.push(p);
+        naoGravadas.push(p);
       }
     }
+    // o que ficou desmarcado foi recusado; só o que falhou continua esperando
+    await decidir(naoGravadas);
     setPropostas(restantes);
     setAviso(
       falhas.length
@@ -440,10 +489,14 @@ function ConversaDaRede() {
       </Card>
 
       {atual && falasUsuario > 0 && (
+        <div ref={cartaoDeRegistro}>
         <Card className="flex flex-col gap-3">
           <h2 className="text-xs font-semibold uppercase tracking-wide text-subtle">
             Registrar o que foi dito
           </h2>
+          {pendenteId && (
+            <p className="text-sm font-medium text-warn">O Guardião montou esta lista. Nada entra sem o seu aceite.</p>
+          )}
           <p className="text-sm text-subtle">
             A IA lê só as falas das pessoas e propõe registros (sintomas, humor, diário,
             preferências, memórias e dúvidas para a consulta). Você escolhe o que entra.
@@ -521,8 +574,23 @@ function ConversaDaRede() {
               )}
             </div>
           )}
+          {pendenteId && !!propostas?.length && (
+            <button
+              type="button"
+              disabled={gravando}
+              onClick={async () => {
+                await decidir();
+                setPropostas([]);
+                setAviso("Nada foi registrado desta lista.");
+              }}
+              className="min-h-11 self-center px-3 text-sm text-subtle underline underline-offset-4"
+            >
+              Não registrar nada
+            </button>
+          )}
           {aviso && <p className="text-sm text-ink">{aviso}</p>}
         </Card>
+        </div>
       )}
     </div>
   );

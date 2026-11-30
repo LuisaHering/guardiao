@@ -192,7 +192,8 @@ export function ConversaIdoso() {
           </button>
         )}
         <p className="text-center text-xs text-subtle">
-          Só {admin || "quem administra o aplicativo"} pode ler esta conversa. O que você diz vai à {NOME_PROVEDOR} para o Guardião responder.
+          Só {admin || "quem administra o aplicativo"} pode ler esta conversa, e escolhe o que anotar para o seu cuidado. O que você diz vai à{" "}
+          {NOME_PROVEDOR} para o Guardião responder.
         </p>
       </div>
     </div>
