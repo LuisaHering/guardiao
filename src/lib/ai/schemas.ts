@@ -106,7 +106,7 @@ export const Visao360Schema = z.object({
     ),
   resumo: z
     .string()
-    .describe("Panorama atual da pessoa em 3 a 5 frases, só com o que os registros mostram."),
+    .describe("Panorama atual da pessoa, só com o que os registros mostram."),
   saude: z.array(
     z.object({
       titulo: z.string(),
