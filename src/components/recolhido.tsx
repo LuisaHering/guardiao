@@ -1,14 +1,15 @@
 "use client";
 
 // O que fica fechado até a pessoa pedir. "quadro" é o das telas de quem cuida (os registros
-// antigos, para valer uma pergunta por vez); "linha" é o das seções da Visão 360.
+// antigos, para valer uma pergunta por vez); "linha" é o das seções da Visão 360; "texto" é
+// o de um detalhe a mais dentro de uma seção.
 
 import { useState } from "react";
 import { cn } from "@/lib/cn";
 
 type Props = {
-  rotulo: string;
-  variante?: "quadro" | "linha";
+  rotulo: React.ReactNode;
+  variante?: "quadro" | "linha" | "texto";
   /** já começa aberto (quem chegou por um link para esta parte) */
   abertoDeInicio?: boolean;
   children: React.ReactNode;
@@ -17,6 +18,7 @@ type Props = {
 export function Recolhido({ rotulo, variante = "quadro", abertoDeInicio = false, children }: Props) {
   const [aberto, setAberto] = useState(abertoDeInicio);
   const linha = variante === "linha";
+  const texto = variante === "texto";
   return (
     <div className={cn("flex flex-col gap-3", linha && "border-b border-line")}>
       <button
@@ -24,8 +26,9 @@ export function Recolhido({ rotulo, variante = "quadro", abertoDeInicio = false,
         aria-expanded={aberto}
         onClick={() => setAberto((a) => !a)}
         className={cn(
-          "flex min-h-14 items-center justify-between gap-2 text-left text-base font-medium text-ink",
-          linha ? "px-1 hover:bg-panel" : "rounded-xl bg-panel px-4",
+          "flex items-center gap-2 text-left font-medium",
+          texto ? "min-h-11 w-fit text-sm text-primary" : "min-h-14 justify-between text-base text-ink",
+          !texto && (linha ? "px-1 hover:bg-panel" : "rounded-xl bg-panel px-4"),
         )}
       >
         {rotulo}

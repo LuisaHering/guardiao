@@ -18,7 +18,7 @@ import { cn } from "@/lib/cn";
 
 const PRIMEIROS = 5;
 
-export type ExameComValores = {
+type Exame = {
   id: string;
   tipo: string | null;
   laboratorio: string | null;
@@ -33,11 +33,8 @@ export type ExameComValores = {
   }[];
 };
 
-export const COLUNAS_EXAME =
+const COLUNAS =
   "id, tipo, laboratorio, data, arquivo_url, exame_resultado(valor, unidade, ref_min, ref_max, analito:analito_id(nome_canonico))";
-
-type Exame = ExameComValores;
-const COLUNAS = COLUNAS_EXAME;
 
 const alvoDe = (r: Exame["exame_resultado"][number]) => ({ valor: Number(r.valor), refMin: r.ref_min, refMax: r.ref_max });
 
@@ -54,7 +51,7 @@ function selo(e: Exame): { texto: string; fora: boolean } | null {
   return comFaixa.length ? { texto: "tudo na faixa", fora: false } : null;
 }
 
-export function ListaDeValores({ valores }: { valores: Exame["exame_resultado"] }) {
+function ListaDeValores({ valores }: { valores: Exame["exame_resultado"] }) {
   return (
     <ul className="flex flex-col gap-2">
       {valores.map((r, i) => {

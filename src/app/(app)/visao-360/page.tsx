@@ -6,10 +6,10 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { useRole } from "@/lib/role-context";
-import { Badge, Button, Card } from "@/components/ui";
+import { Button, Card } from "@/components/ui";
 import { IACarregando } from "@/components/ia-carregando";
 import { Recolhido } from "@/components/recolhido";
-import { ExamesPorData } from "@/components/exames-por-data";
+import { SaudeVisao, type ItemDeSaude } from "@/components/saude-visao";
 import { JaConferidas, ParaConferir, useDivergencias } from "@/components/divergencias-visao";
 import { AVISO_PLANO_GRATIS, NOME_PROVEDOR } from "@/lib/ai/nome-provedor";
 import type { Divergencia } from "@/lib/divergencias";
@@ -18,32 +18,14 @@ import { hojeBR } from "@/lib/medicacao";
 
 type Visao = {
   resumo: string;
-  saude: { titulo: string; detalhe: string; fonte: string; data: string | null }[];
+  saude: ItemDeSaude[];
   medicacao: { situacao: string; pontos: string[] };
   humor: string | null;
   divergencias: Divergencia[];
   base?: Record<string, number>;
 };
 
-/** O que já tem lugar próprio na tela não se repete em "Saúde" (vale para visões antigas também). */
-const FORA_DE_SAUDE = new Set(["exame", "diario", "humor", "medicacao"]);
-
 type ItemDePauta = { id: string; titulo: string; detalhe: string | null };
-
-const FONTE: Record<string, string> = {
-  condicao: "Condição",
-  alergia: "Alergia",
-  sintoma: "Sintoma",
-  exame: "Exame",
-  consulta: "Consulta",
-  diario: "Diário",
-  medicacao: "Medicação",
-  humor: "Humor",
-};
-
-function dataBr(iso: string | null) {
-  return iso ? iso.split("-").reverse().join("/") : "";
-}
 
 /** Desligada de início: ligada, os registros vão para a IA sem ninguém tocar em nada. */
 function AtualizarSozinha({ idosoId }: { idosoId: string }) {
@@ -193,7 +175,6 @@ export default function Visao360Page() {
     );
   }
 
-  const saude = (visao?.saude ?? []).filter((s) => !FORA_DE_SAUDE.has(s.fonte));
   const base = visao?.base
     ? Object.entries({
         sintomas: ["sintoma", "sintomas"],
@@ -259,26 +240,9 @@ export default function Visao360Page() {
       {visao && <ParaConferir estado={estado} />}
 
       <div className="flex flex-col border-t border-line">
-        {saude.length > 0 && (
-          <Recolhido variante="linha" rotulo="Saúde">
-            {saude.map((s, i) => (
-              <div key={i} className="flex flex-col gap-0.5 border-t border-line pt-3 first:border-0 first:pt-0">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-sm font-medium text-ink">{s.titulo}</p>
-                  <Badge tone="neutral">
-                    {FONTE[s.fonte] ?? s.fonte}
-                    {s.data ? ` · ${dataBr(s.data)}` : ""}
-                  </Badge>
-                </div>
-                <p className="text-sm text-subtle">{s.detalhe}</p>
-              </div>
-            ))}
-          </Recolhido>
-        )}
-
         {idosoId && (
-          <Recolhido variante="linha" rotulo="Exames">
-            <ExamesPorData idosoId={idosoId} />
+          <Recolhido variante="linha" rotulo="Saúde">
+            <SaudeVisao idosoId={idosoId} itens={visao?.saude ?? []} />
           </Recolhido>
         )}
 
