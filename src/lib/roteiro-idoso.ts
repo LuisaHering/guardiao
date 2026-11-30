@@ -1,19 +1,19 @@
-// A conversa diária com a própria pessoa cuidada: o que perguntar, em que ordem e quando
-// parar. Quem decide e conta é o aplicativo, não a IA: ela só escreve a frase. Assim o
-// limite do dia vale mesmo que ela queira continuar.
+// A conversa diária com a própria pessoa cuidada. A conversa é livre: a IA escuta, segue o
+// assunto dela e vai conhecendo o que queremos saber, sem questionário. O aplicativo fica
+// com os freios: sabe o que ainda falta, conta as falas do dia, começa a despedida perto do
+// teto e, no fim, não deixa sair outra pergunta.
 
 export type Assunto = "estado" | "dor" | "sono" | "comida" | "remedio" | "trato" | "gostos" | "rotina" | "historia";
 
-export type Fase = "essencial" | "conhecer" | "extra" | "convite" | "fim" | "urgente" | "solta";
+export type Fase = "conversa" | "fim" | "urgente" | "solta";
 
 /** Fica guardado em cada fala do Guardião: é o que permite contar o dia. */
 export type Marca = {
   fase: Fase;
+  /** sobre o que a pessoa contou na fala anterior */
+  descobertos?: Assunto[];
+  /** a pergunta pronta que foi feita quando a IA não respondeu: não se repete */
   assunto?: Assunto;
-  /** assuntos que a fala anterior da pessoa já respondeu: não se perguntam de novo */
-  cobertos?: Assunto[];
-  /** a pessoa quis continuar depois do convite */
-  aceitou?: boolean;
   /** telefones para os botões de ligar, numa urgência */
   ligar?: string[];
 };
@@ -22,12 +22,19 @@ export type Fala = { texto: string; marca: Marca };
 
 /** Primeiro, como a pessoa está. */
 export const ESSENCIAIS: Assunto[] = ["estado", "dor", "sono", "comida", "remedio"];
-/** Depois, e só se ela quiser continuar, o que ainda não conhecemos dela. */
+/** Depois, se ela estiver com vontade de conversar, quem ela é. */
 export const DE_CONHECER: Assunto[] = ["trato", "gostos", "rotina", "historia"];
 
-/** Por dia. "extra" é a folga para quando a pessoa está engajada: no máximo 5 + 3 + 3. */
-export const LIMITE = { essencial: 5, conhecer: 3, extra: 3, solta: 3 };
+/** Quantas informações novas se procura por dia. Aprofundar um assunto não conta outra. */
+export const META = { essencial: 5, conhecer: 3 };
+/** Falas do Guardião por dia; a última é a despedida. */
+export const TETO = 20;
+/** Quantas falas antes da última ele já vai se despedindo. */
+const DESPEDINDO = 2;
+/** Respostas depois do fim, se a pessoa voltar a falar. */
+const SOLTAS = 3;
 
+/** Só para quando a IA não responde: a conversa não pode ficar muda. */
 export const PERGUNTA: Record<Assunto, string> = {
   estado: "Como você está hoje?",
   dor: "Está com alguma dor ou algum incômodo?",
@@ -40,89 +47,60 @@ export const PERGUNTA: Record<Assunto, string> = {
   historia: "Quer me contar uma lembrança de quando você era mais novo?",
 };
 
-/** O que a IA precisa saber sobre cada assunto para fazer a pergunta. */
+/** O que a IA precisa saber sobre cada assunto. */
 export const SOBRE: Record<Assunto, string> = {
-  estado: "como a pessoa está se sentindo hoje, no corpo e no humor",
-  dor: "dor, incômodo ou algo diferente do normal (retome um sintoma que esteja em aberto)",
+  estado: "como está se sentindo hoje, no corpo e no humor",
+  dor: "dor, incômodo ou algo diferente do normal, retomando um sintoma que esteja em aberto",
   sono: "como dormiu",
   comida: "como comeu hoje",
-  remedio: "se tomou os remédios que já passaram da hora e estão sem registro",
+  remedio: "se tomou os remédios que já passaram da hora",
   trato: "como gosta de ser tratada, o que agrada e o que incomoda no cuidado",
-  gostos: "o que gosta e o que não gosta de comer",
+  gostos: "o que gosta e o que não gosta de comer e de fazer",
   rotina: "como é a rotina e o que faz um dia ser bom",
-  historia: "uma lembrança ou história da vida",
+  historia: "lembranças e histórias da vida",
 };
 
-export const CONVITE = "Obrigado por me contar. Quer conversar mais um pouquinho?";
 export const DESPEDIDA = "Obrigado pela conversa. Por hoje é isso. Quando quiser me contar algo, é só chamar.";
 export const ATE_AMANHA = "Obrigado! Amanhã a gente conversa mais.";
 
 export type Situacao = {
-  perguntados: Assunto[];
-  cobertos: Assunto[];
-  essencial: number;
-  conhecer: number;
-  extra: number;
-  solta: number;
-  convidou: boolean;
-  aceitou: boolean;
+  /** falas do Guardião na conversa de hoje, sem contar as de depois do fim */
+  falas: number;
+  /** o que já se sabe hoje (ou já foi perguntado sem a IA) */
+  sabidos: Assunto[];
+  soltas: number;
   encerrada: boolean;
 };
 
 /** O que já aconteceu hoje, a partir das falas do Guardião. */
 export function situacao(marcas: Marca[]): Situacao {
-  const s: Situacao = {
-    perguntados: [], cobertos: [], essencial: 0, conhecer: 0, extra: 0, solta: 0,
-    convidou: false, aceitou: false, encerrada: false,
+  const sabidos = marcas.flatMap((m) => [...(m.descobertos ?? []), ...(m.assunto ? [m.assunto] : [])]);
+  return {
+    falas: marcas.filter((m) => m.fase !== "solta").length,
+    sabidos: [...new Set(sabidos)],
+    soltas: marcas.filter((m) => m.fase === "solta").length,
+    encerrada: marcas.some((m) => m.fase === "fim" || m.fase === "urgente"),
   };
-  for (const m of marcas) {
-    if (m.fase === "essencial" || m.fase === "conhecer") {
-      s[m.fase] += 1;
-      if (m.assunto) s.perguntados.push(m.assunto);
-    }
-    if (m.fase === "extra") s.extra += 1;
-    if (m.fase === "solta") s.solta += 1;
-    if (m.fase === "convite") s.convidou = true;
-    if (m.fase === "fim" || m.fase === "urgente") s.encerrada = true;
-    if (m.aceitou) s.aceitou = true;
-    s.cobertos.push(...(m.cobertos ?? []));
-  }
-  return s;
-}
-
-/**
- * A situação no momento em que a pessoa respondeu. Responder ao convite (sem pedir para
- * parar) é aceitar continuar, e isso fica marcado na próxima fala do Guardião.
- */
-export function situacaoAoResponder(marcas: Marca[]): { agora: Situacao; aceitando: boolean } {
-  const agora = situacao(marcas);
-  const aceitando = marcas.at(-1)?.fase === "convite";
-  return { agora: aceitando ? { ...agora, aceitou: true } : agora, aceitando };
 }
 
 export type Passo =
-  | { tipo: "perguntar"; fase: "essencial" | "conhecer"; candidatos: Assunto[] }
-  /** mais uma, só se a pessoa estiver engajada */
-  | { tipo: "esticar" }
-  | { tipo: "convite" }
-  | { tipo: "despedida" }
+  | { tipo: "conversar"; faltam: Assunto[]; conhecer: Assunto[]; despedindo: boolean }
+  /** a última fala do dia: despedida, sem pergunta */
+  | { tipo: "encerrar" }
   /** já encerrou e a pessoa falou de novo: responde, sem puxar assunto */
   | { tipo: "solta" }
   | { tipo: "silencio" };
 
 export function proximoPasso(s: Situacao, opcoes: { temRemedio: boolean; ordemConhecer?: Assunto[] }): Passo {
-  if (s.encerrada) return s.solta < LIMITE.solta ? { tipo: "solta" } : { tipo: "silencio" };
-  const falta = (a: Assunto) => !s.perguntados.includes(a) && !s.cobertos.includes(a);
+  if (s.encerrada) return s.soltas < SOLTAS ? { tipo: "solta" } : { tipo: "silencio" };
+  const proxima = s.falas + 1;
+  if (proxima >= TETO) return { tipo: "encerrar" };
 
-  if (!s.convidou) {
-    const candidatos = ESSENCIAIS.filter((a) => (a !== "remedio" || opcoes.temRemedio) && falta(a));
-    return candidatos.length && s.essencial < LIMITE.essencial ? { tipo: "perguntar", fase: "essencial", candidatos } : { tipo: "convite" };
-  }
-  if (!s.aceitou) return { tipo: "despedida" };
-
-  const candidatos = (opcoes.ordemConhecer ?? DE_CONHECER).filter(falta);
-  if (candidatos.length && s.conhecer < LIMITE.conhecer) return { tipo: "perguntar", fase: "conhecer", candidatos };
-  return s.extra < LIMITE.extra ? { tipo: "esticar" } : { tipo: "despedida" };
+  const falta = (a: Assunto) => !s.sabidos.includes(a);
+  const faltam = ESSENCIAIS.filter((a) => (a !== "remedio" || opcoes.temRemedio) && falta(a));
+  const jaConhecidos = DE_CONHECER.filter((a) => !falta(a)).length;
+  const conhecer = jaConhecidos >= META.conhecer ? [] : (opcoes.ordemConhecer ?? DE_CONHECER).filter(falta);
+  return { tipo: "conversar", faltam, conhecer, despedindo: proxima >= TETO - DESPEDINDO };
 }
 
 /** Os assuntos de conhecer, começando por aquilo que menos sabemos. Empate: a ordem da lista. */
@@ -131,16 +109,13 @@ export function ordemDeConhecer(quanto: Partial<Record<Assunto, number>>): Assun
 }
 
 export type RespostaIA = {
-  reacao: string;
-  assuntos_cobertos: string[];
-  assunto: string | null;
-  pergunta: string | null;
+  fala: string;
+  descobertos: string[];
   quer_parar: boolean;
-  engajado: boolean;
   urgente: boolean;
 };
 
-/** A reação não pergunta nada: a única pergunta é a do assunto da vez. */
+/** Tira as perguntas: é o que garante que a despedida não puxe mais assunto. */
 export function semPerguntas(texto: string): string {
   return (texto.match(/[^.!?]+[.!?]*/g) ?? [])
     .map((f) => f.trim())
@@ -148,65 +123,34 @@ export function semPerguntas(texto: string): string {
     .join(" ");
 }
 
-/** Fica só a primeira pergunta. */
-const umaPergunta = (texto: string) => {
-  const i = texto.indexOf("?");
-  return (i === -1 ? texto : texto.slice(0, i + 1)).trim();
-};
-
-const juntar = (...partes: string[]) => partes.filter(Boolean).join(" ");
-
-const palavras = (t: string) => t.trim().split(/\s+/).filter(Boolean).length;
+const ASSUNTOS = [...ESSENCIAIS, ...DE_CONHECER] as string[];
 
 /**
- * Transforma o passo decidido (e, se houve, o que a IA escreveu) na fala que vai para a
- * tela. Sem a IA, a conversa segue com as perguntas prontas. A urgência é tratada antes.
+ * A fala que vai para a tela. No meio da conversa vale o que a IA escreveu, inteiro. Sem a
+ * IA, a conversa segue com uma pergunta pronta. A urgência é tratada antes.
  */
-export function montarFala(passo: Passo, ia: RespostaIA | null, ultimaFala: string): Fala {
-  const reacao = ia ? semPerguntas(ia.reacao) : "";
-  const fim: Fala = { texto: juntar(reacao, DESPEDIDA), marca: { fase: "fim" } };
-  const convite = (cobertos: Assunto[] = []): Fala => ({
-    texto: juntar(reacao, CONVITE),
-    marca: { fase: "convite", cobertos },
-  });
-
+export function montarFala(passo: Passo, ia: RespostaIA | null): Fala {
   if (passo.tipo === "silencio") return { texto: ATE_AMANHA, marca: { fase: "solta" } };
-  if (passo.tipo === "solta") return { texto: reacao || "Obrigado por me contar.", marca: { fase: "solta" } };
-  if (ia?.quer_parar) return fim;
-  if (passo.tipo === "despedida") return fim;
-  if (passo.tipo === "convite") return convite();
+  if (passo.tipo === "solta") return { texto: semPerguntas(ia?.fala ?? "") || "Obrigado por me contar.", marca: { fase: "solta" } };
 
-  if (passo.tipo === "esticar") {
-    // só estica quando a pessoa está contando coisas, não respondendo por monossílabos
-    const pergunta = ia?.pergunta ? umaPergunta(ia.pergunta) : "";
-    if (!ia?.engajado || !pergunta || palavras(ultimaFala) < 4) return fim;
-    return { texto: juntar(reacao, pergunta), marca: { fase: "extra" } };
+  const descobertos = (ia?.descobertos ?? []).filter((a) => ASSUNTOS.includes(a)) as Assunto[];
+  if (passo.tipo === "encerrar" || ia?.quer_parar) {
+    return { texto: semPerguntas(ia?.fala ?? "") || DESPEDIDA, marca: { fase: "fim", descobertos } };
   }
 
-  const cobertos = passo.candidatos.filter((a) => ia?.assuntos_cobertos.includes(a));
-  const restam = passo.candidatos.filter((a) => !cobertos.includes(a));
-  if (!restam.length) {
-    return passo.fase === "essencial" ? convite(cobertos) : { ...fim, marca: { fase: "fim", cobertos } };
-  }
-  const daIA = ia?.pergunta && restam.includes(ia.assunto as Assunto) ? umaPergunta(ia.pergunta) : "";
-  const assunto = daIA ? (ia!.assunto as Assunto) : restam[0];
-  return {
-    texto: juntar(reacao, daIA || PERGUNTA[assunto]),
-    marca: { fase: passo.fase, assunto, cobertos },
-  };
+  const texto = ia?.fala.trim();
+  if (texto) return { texto, marca: { fase: "conversa", descobertos } };
+
+  const assunto = passo.despedindo ? undefined : (passo.faltam[0] ?? passo.conhecer[0]);
+  return assunto ? { texto: PERGUNTA[assunto], marca: { fase: "conversa", assunto } } : { texto: DESPEDIDA, marca: { fase: "fim" } };
 }
 
 const simples = (t: string) => t.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
 
-const PARAR = /^(chega( por hoje)?|pode parar|quero parar|nao quero (mais )?conversar|agora nao|tchau)\b/;
+// só quando a resposta inteira é o pedido: "chega a doer quando ando" é um relato
+const PARAR = /^(chega( por hoje)?|(pode |vamos )?parar( por (aqui|hoje))?|quero parar|nao quero (mais )?conversar|tchau( .{0,20})?)$/;
 
 export const pedeParaParar = (texto: string) => PARAR.test(simples(texto));
-
-// a resposta inteira é uma recusa; "não dormi bem" é um relato, e não entra
-const RECUSA = /^(nao|hoje nao|agora nao|melhor nao|depois|mais tarde|cansei|(eu )?(estou|to) cansad[oa])( (quero|nao|obrigad[oa]|agora|hoje))*$/;
-
-/** Ao convite de continuar, sem botão: "não", "depois" ou "estou cansado" encerram. */
-export const recusouConvite = (texto: string) => RECUSA.test(simples(texto));
 
 const SINAIS_DE_CRISE = ["quero morrer", "me matar", "nao quero mais viver", "tirar a minha vida", "tirar minha vida"];
 const SINAIS_DE_URGENCIA = [

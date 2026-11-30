@@ -320,25 +320,26 @@ antiga, que aparece na tela. A visão 360 envia à IA o nome e os registros de s
 
 ## A tela e a conversa da pessoa cuidada
 
-A conversa é um **chat**, com o histórico do dia em balões grandes, **sem respostas prontas** (nem
-no convite para continuar: "não", "depois" ou "estou cansado" encerram), microfone ao lado (o que foi entendido vai para a caixa, para conferir e enviar)
-e "Chega por hoje" embaixo. (Uma versão com uma pergunta por tela foi descartada em 29/11/2026.)
+A conversa é um **chat**, com o histórico do dia em balões grandes, **sem respostas prontas**,
+microfone ao lado (o que foi entendido vai para a caixa, para conferir e enviar) e "Chega por
+hoje" embaixo. (Uma versão com uma pergunta por tela foi descartada em 29/11/2026.)
 
-A tela inicial dela tem a pergunta do Guardião já visível, com "Responder falando" e "Responder
-escrevendo", e três botões grandes: **Falar com a família**, **Meus remédios** (a mesma tela de quem
-cuida, com "Tomei" no lugar de "Dei") e **Preciso de ajuda** (192 e contatos de emergência). O
-resto fica em "Mais opções".
+**A conversa é livre.** A IA é orientada a escutar, seguir o assunto que a pessoa puxar, não agir
+como questionário e não perguntar em toda fala (texto aprovado em 29/11/2026; a versão anterior, com
+perguntas em ordem, virava um formulário). **Os freios são do aplicativo** (`lib/roteiro-idoso.ts`,
+com testes):
 
-**Limite por dia, contado pelo aplicativo e não pela IA** (`lib/roteiro-idoso.ts`, com testes):
+- diz à IA o que ainda não se sabe hoje: como a pessoa está (humor, dor ou sintoma, sono, comida e
+  remédio que passou da hora) e, depois, até **3** informações sobre quem ela é, começando pelo que
+  menos se sabe. Aprofundar um assunto não conta como outra;
+- **teto de 20 falas do Guardião por dia**: perto dele a IA é orientada a se despedir, e a vigésima é
+  a despedida, da qual o aplicativo tira qualquer pergunta;
+- "Chega por hoje" (ou pedir para parar) encerra. Depois do fim, responde no máximo 3 vezes, sem
+  perguntar, e então só se despede;
+- se a IA não responder, a conversa segue com perguntas prontas.
 
-| Etapa | O quê | Máximo |
-|---|---|---|
-| Como está | humor, dor ou sintoma, sono, comida e remédio que passou da hora sem registro | 5 |
-| Conhecer, só se aceitar o convite | como gosta de ser tratada, comida, rotina e histórias, começando pelo que menos se sabe | 3 |
-| Folga, só se estiver engajada | continua o que ela está contando; resposta de poucas palavras não estica | 3 |
-
-"Chega por hoje" (ou pedir para parar) encerra. Depois do fim o Guardião responde poucas vezes, sem
-perguntar, e então só se despede. Se a IA não responder, a conversa segue com perguntas prontas.
+**Limites:** quem diz o que a pessoa já contou é a própria IA, e ela pode errar. Por ser livre, a
+conversa é menos previsível.
 
 **Urgência** (por regra no texto e pelo sinal da IA): a fala é fixa, com botões para o 192 (e para
 o CVV, 188, quando há vontade de morrer ou de se machucar). A família e quem cuida recebem um aviso

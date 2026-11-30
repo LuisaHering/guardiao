@@ -16,7 +16,7 @@ import { conversaDeHoje, falaNaTela, levarResposta } from "@/lib/conversa-idoso"
 import { PERGUNTA, type Fala } from "@/lib/roteiro-idoso";
 import { cn } from "@/lib/cn";
 
-const PRIMEIRA: Fala = { texto: PERGUNTA.estado, marca: { fase: "essencial", assunto: "estado" } };
+const PRIMEIRA: Fala = { texto: PERGUNTA.estado, marca: { fase: "conversa" } };
 /** o que já tem botão próprio nesta tela não se repete em "Mais opções" */
 const COM_BOTAO = new Set(["/painel", "/conversa", "/familia"]);
 
@@ -65,8 +65,8 @@ export function InicioIdoso() {
     router.push("/conversa");
   }
 
-  // pergunta em aberto (o convite para continuar também é uma): dá para responder daqui
-  const perguntando = !!fala && ["essencial", "conhecer", "extra", "convite"].includes(fala.marca.fase);
+  // conversa em aberto: dá para responder daqui
+  const perguntando = !!fala && !["fim", "solta", "urgente"].includes(fala.marca.fase);
   const mais = navFor(membership).filter((i) => !COM_BOTAO.has(i.href));
 
   return (

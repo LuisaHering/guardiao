@@ -206,13 +206,10 @@ export const ExtracaoConversaSchema = z.object({
 });
 export type ExtracaoConversa = z.infer<typeof ExtracaoConversaSchema>;
 
-/** Um passo da conversa com a própria pessoa cuidada: a IA escreve a frase, o aplicativo decide o assunto. */
+/** Um passo da conversa com a própria pessoa cuidada: uma fala só, como num bate-papo. */
 export const TurnoIdosoSchema = z.object({
-  reacao: z.string().describe("Uma frase curta e calorosa sobre o que a pessoa acabou de dizer. Sem pergunta."),
-  assuntos_cobertos: z.array(z.string()).describe("Códigos, dentre os assuntos listados, que a última fala da pessoa já respondeu."),
-  assunto: z.string().nullable().describe("Código do assunto da pergunta, ou null."),
-  pergunta: z.string().nullable().describe("Uma única pergunta curta e simples, ligada ao que se sabe da pessoa, ou null."),
-  quer_parar: z.boolean(),
-  engajado: z.boolean().describe("A pessoa está contando coisas com vontade."),
-  urgente: z.boolean(),
+  fala: z.string().describe("A sua próxima fala na conversa."),
+  descobertos: z.array(z.string()).describe("Códigos dos assuntos sobre os quais a pessoa contou algo na última fala dela."),
+  quer_parar: z.boolean().describe("A pessoa quer encerrar a conversa."),
+  urgente: z.boolean().describe("A pessoa descreveu algo que pode precisar de socorro agora, ou vontade de se machucar ou de morrer."),
 });

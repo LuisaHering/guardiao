@@ -1,116 +1,103 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  ESSENCIAIS, LIMITE, PERGUNTA, CONVITE, DESPEDIDA,
-  situacao, situacaoAoResponder, proximoPasso, montarFala, ordemDeConhecer, semPerguntas,
-  pedeParaParar, recusouConvite, sinalDeUrgencia, falaDeUrgencia,
+  TETO, META, PERGUNTA, DESPEDIDA,
+  situacao, proximoPasso, montarFala, ordemDeConhecer, semPerguntas,
+  pedeParaParar, sinalDeUrgencia, falaDeUrgencia,
 } from "../src/lib/roteiro-idoso.ts";
 
-const ia = (mais = {}) => ({
-  reacao: "Que bom.", assuntos_cobertos: [], assunto: null, pergunta: null,
-  quer_parar: false, engajado: true, urgente: false, ...mais,
-});
-const abertura = { fase: "essencial", assunto: "estado" };
+const ia = (mais = {}) => ({ fala: "Que bom. Me conta mais?", descobertos: [], quer_parar: false, urgente: false, ...mais });
+const abertura = { fase: "conversa" };
+const passoDe = (marcas, temRemedio = true) => proximoPasso(situacao(marcas), { temRemedio });
 
-/** Conversa o dia inteiro, sempre querendo continuar, e devolve as falas do Guardião. */
-function diaInteiro(resposta, { temRemedio = true, ultima = "hoje eu quero contar muitas coisas" } = {}) {
+/** A pessoa conversa sem parar; devolve as falas do Guardião no dia. */
+function diaInteiro(resposta) {
   const marcas = [abertura];
-  for (let i = 0; i < 40; i++) {
-    const { agora, aceitando } = situacaoAoResponder(marcas);
-    const passo = proximoPasso(agora, { temRemedio });
-    const fala = montarFala(passo, resposta(passo), ultima);
-    if (aceitando) fala.marca.aceitou = true;
-    marcas.push(fala.marca);
-  }
+  for (let i = 0; i < 60; i++) marcas.push(montarFala(passoDe(marcas), resposta()).marca);
   return marcas;
 }
-const conta = (marcas, fase) => marcas.filter((m) => m.fase === fase).length;
 
-test("mesmo com a pessoa sempre engajada, o dia nunca passa de 5 + 3 + 3 perguntas", () => {
-  const marcas = diaInteiro(() => ia({ pergunta: "E depois?" }));
-  assert.equal(conta(marcas, "essencial"), 5);
-  assert.equal(conta(marcas, "conhecer"), 3);
-  assert.equal(conta(marcas, "extra"), 3);
-  assert.equal(conta(marcas, "convite"), 1);
-  assert.equal(conta(marcas, "fim"), 1);
+test("por mais que a conversa renda, o Guardião para no teto de falas do dia", () => {
+  const marcas = diaInteiro(() => ia());
+  const doDia = marcas.filter((m) => m.fase !== "solta");
+  assert.equal(TETO, 20);
+  assert.equal(doDia.length, TETO);
+  assert.equal(doDia.at(-1).fase, "fim");
+  assert.ok(doDia.slice(0, -1).every((m) => m.fase === "conversa"));
+});
+
+test("a última fala é uma despedida sem pergunta, mesmo que a IA pergunte", () => {
+  const fala = montarFala({ tipo: "encerrar" }, ia({ fala: "Foi bom conversar. O que vai fazer agora?" }));
+  assert.equal(fala.texto, "Foi bom conversar.");
+  assert.equal(montarFala({ tipo: "encerrar" }, ia({ fala: "Quer mais um pouco?" })).texto, DESPEDIDA);
+});
+
+test("perto do teto, a IA é avisada para se despedir", () => {
+  const com = (n) => passoDe(Array(n).fill(abertura));
+  assert.equal(com(TETO - 4).despedindo, false);
+  assert.equal(com(TETO - 3).despedindo, true);
+  assert.equal(com(TETO - 2).despedindo, true);
+  assert.equal(com(TETO - 1).tipo, "encerrar");
 });
 
 test("depois do fim, responde poucas vezes e sem puxar assunto", () => {
-  const marcas = diaInteiro(() => ia({ reacao: "Entendi. E o que mais?", pergunta: "E depois?" }));
-  const depois = marcas.slice(marcas.findIndex((m) => m.fase === "fim") + 1);
-  assert.ok(depois.every((m) => m.fase === "solta" && !m.assunto));
-  assert.deepEqual(proximoPasso(situacao(marcas), { temRemedio: true }), { tipo: "silencio" });
+  const marcas = diaInteiro(() => ia({ fala: "Entendi. E o que mais?" }));
+  const depois = marcas.slice(TETO);
+  assert.ok(depois.every((m) => m.fase === "solta"));
+  assert.deepEqual(passoDe(marcas), { tipo: "silencio" });
+  assert.equal(montarFala({ tipo: "solta" }, ia({ fala: "Que bom. E aí?" })).texto, "Que bom.");
 });
 
-test("a ordem é como a pessoa está primeiro; sem remédio atrasado, não pergunta de remédio", () => {
-  const marcas = diaInteiro(() => null, { temRemedio: false });
-  assert.deepEqual(marcas.filter((m) => m.fase === "essencial").map((m) => m.assunto), ["estado", "dor", "sono", "comida"]);
+test("no meio da conversa, a fala da IA sai inteira, com ou sem pergunta", () => {
+  const passo = passoDe([abertura]);
+  for (const texto of ["Noite mal dormida cansa o dia inteiro. O que atrapalhou?", "Que história boa essa."]) {
+    assert.equal(montarFala(passo, ia({ fala: texto })).texto, texto);
+  }
 });
 
-test("sem a IA a conversa segue com perguntas prontas e não estica", () => {
+test("o que a pessoa já contou sai da lista do que falta", () => {
+  const fala = montarFala(passoDe([abertura]), ia({ descobertos: ["estado", "sono", "invencao"] }));
+  assert.deepEqual(fala.marca.descobertos, ["estado", "sono"]);
+  assert.deepEqual(passoDe([abertura, fala.marca], false).faltam, ["dor", "comida"]);
+});
+
+test("sabendo 3 coisas sobre quem a pessoa é, não se procura mais hoje", () => {
+  const marcas = [abertura, { fase: "conversa", descobertos: ["trato", "gostos"] }];
+  assert.deepEqual(passoDe(marcas).conhecer, ["rotina", "historia"]);
+  marcas.push({ fase: "conversa", descobertos: ["rotina"] });
+  assert.deepEqual(passoDe(marcas).conhecer, []);
+  assert.equal(META.conhecer, 3);
+});
+
+test("sem remédio atrasado, não se procura saber de remédio", () => {
+  assert.deepEqual(passoDe([abertura], false).faltam, ["estado", "dor", "sono", "comida"]);
+});
+
+test("sem a IA a conversa segue com perguntas prontas, sem repetir, e termina", () => {
+  const primeira = montarFala(passoDe([abertura], false), null);
+  assert.equal(primeira.texto, PERGUNTA.estado);
+  assert.equal(montarFala(passoDe([abertura, primeira.marca], false), null).texto, PERGUNTA.dor);
   const marcas = diaInteiro(() => null);
-  assert.equal(conta(marcas, "extra"), 0);
-  const passo = proximoPasso(situacao([abertura]), { temRemedio: false });
-  assert.equal(montarFala(passo, null, "Estou bem").texto, PERGUNTA.dor);
-});
-
-test("assunto que a pessoa já respondeu é pulado", () => {
-  const passo = proximoPasso(situacao([abertura]), { temRemedio: false });
-  const fala = montarFala(passo, ia({ assuntos_cobertos: ["dor", "sono"], assunto: "comida", pergunta: "O que você comeu?" }), "Estou bem, sem dor e dormi bem");
-  assert.equal(fala.marca.assunto, "comida");
-  assert.deepEqual(fala.marca.cobertos, ["dor", "sono"]);
-  assert.equal(conta([abertura, fala.marca], "essencial"), 2);
-  assert.deepEqual(proximoPasso(situacao([abertura, fala.marca]), { temRemedio: false }), { tipo: "convite" });
-});
-
-test("se a IA escolher um assunto fora da lista, vale a pergunta pronta", () => {
-  const passo = proximoPasso(situacao([abertura]), { temRemedio: false });
-  const fala = montarFala(passo, ia({ assunto: "historia", pergunta: "Conte da infância?" }), "bem");
-  assert.equal(fala.marca.assunto, "dor");
-  assert.equal(fala.texto, `Que bom. ${PERGUNTA.dor}`);
-});
-
-test("sai uma pergunta só: a reação não pergunta e a pergunta para no primeiro ponto de interrogação", () => {
-  const passo = proximoPasso(situacao([abertura]), { temRemedio: false });
-  const fala = montarFala(passo, ia({ reacao: "Que bom! Quer chá?", assunto: "dor", pergunta: "Sente alguma dor? E o joelho?" }), "bem");
-  assert.equal(fala.texto, "Que bom! Sente alguma dor?");
-  assert.equal(semPerguntas("E aí? Tudo certo."), "Tudo certo.");
-});
-
-test("depois dos essenciais vem o convite, e sem aceitar a conversa acaba", () => {
-  const marcas = ESSENCIAIS.map((assunto) => ({ fase: "essencial", assunto }));
-  const convite = montarFala(proximoPasso(situacao(marcas), { temRemedio: true }), null, "comi bem");
-  assert.equal(convite.texto, CONVITE);
-  assert.deepEqual(proximoPasso(situacao([...marcas, convite.marca]), { temRemedio: true }), { tipo: "despedida" });
+  assert.ok(marcas.some((m) => m.fase === "fim"));
 });
 
 test("quem quer parar não recebe outra pergunta", () => {
-  const passo = proximoPasso(situacao([abertura]), { temRemedio: false });
-  const fala = montarFala(passo, ia({ reacao: "Tudo bem.", quer_parar: true, pergunta: "Dormiu?" }), "estou cansado");
-  assert.equal(fala.texto, `Tudo bem. ${DESPEDIDA}`);
+  const fala = montarFala(passoDe([abertura]), ia({ fala: "Tudo bem, descanse. Quer água?", quer_parar: true }));
+  assert.equal(fala.texto, "Tudo bem, descanse.");
   assert.equal(fala.marca.fase, "fim");
-});
-
-test("só estica com resposta de verdade, não com monossílabo", () => {
-  const passo = { tipo: "esticar" };
-  const resposta = ia({ pergunta: "E o que você fazia lá?" });
-  assert.equal(montarFala(passo, resposta, "sim").marca.fase, "fim");
-  assert.equal(montarFala(passo, resposta, "eu trabalhava numa padaria cedo").marca.fase, "extra");
-  assert.equal(montarFala(passo, ia({ engajado: false, pergunta: "E aí?" }), "eu trabalhava numa padaria cedo").marca.fase, "fim");
 });
 
 test("para conhecer, começa pelo que menos sabemos", () => {
   assert.deepEqual(ordemDeConhecer({ trato: 4, gostos: 0, rotina: 2, historia: 0 }), ["gostos", "historia", "rotina", "trato"]);
 });
 
-test("reconhece quando a pessoa pede para parar", () => {
-  for (const t of ["Chega por hoje", "chega!", "Agora não", "não quero mais conversar", "Tchau"]) assert.ok(pedeParaParar(t), t);
-  for (const t of ["Não estou bem", "Estou cansado", "Ainda não comi"]) assert.ok(!pedeParaParar(t), t);
+test("pedido para parar é a resposta inteira, não um pedaço de um relato", () => {
+  for (const t of ["Chega por hoje", "chega!", "pode parar", "vamos parar por aqui", "não quero mais conversar", "Tchau, até amanhã"]) assert.ok(pedeParaParar(t), t);
+  for (const t of ["Não estou bem", "Estou cansado", "chega a doer quando ando", "agora não sinto nada", "quero parar de tomar café"]) assert.ok(!pedeParaParar(t), t);
 });
 
-test("sem botão no convite, uma recusa escrita ou falada encerra", () => {
-  for (const t of ["Não", "não, obrigado", "agora não quero", "Depois", "mais tarde", "estou cansado", "melhor não"]) assert.ok(recusouConvite(t), t);
-  for (const t of ["Sim", "pode ser", "não dormi bem essa noite", "quero, sim", "depois do almoço eu caminhei"]) assert.ok(!recusouConvite(t), t);
+test("tira as perguntas e deixa o resto", () => {
+  assert.equal(semPerguntas("E aí? Tudo certo. Vamos?"), "Tudo certo.");
 });
 
 test("sinais de urgência, sem confundir com a negação", () => {
@@ -127,8 +114,4 @@ test("só diz que avisou a família quando o aviso foi criado", () => {
   assert.match(falaDeUrgencia("saude", true).texto, /Já avisei a sua família/);
   assert.doesNotMatch(falaDeUrgencia("saude", false).texto, /Já avisei/);
   assert.deepEqual(falaDeUrgencia("crise", true).marca.ligar, ["188", "192"]);
-});
-
-test("o limite configurado é o que ela pediu", () => {
-  assert.deepEqual([LIMITE.essencial, LIMITE.conhecer, LIMITE.extra], [5, 3, 3]);
 });
