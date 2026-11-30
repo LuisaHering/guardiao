@@ -334,8 +334,11 @@ ordem, virava um formulário). **Os freios são do aplicativo** (`lib/roteiro-id
   rotina, pessoas importantes, trabalho e lugares, alegrias e preocupações, histórias), começando
   pelo que menos se sabe. **Não há limite de informações por dia**, e o que já apareceu continua à
   mão para ir mais fundo. A IA é orientada a aprofundar o que a pessoa contar, sem repetir o que
-  ela disse nem elogiar tudo, e a recuar se ela responder pouco ou parecer cansada. A leitura que
-  monta as propostas é orientada a aproveitar também os fatos pequenos;
+  ela disse nem elogiar tudo, e a recuar se ela responder pouco ou parecer cansada. Na leitura que
+  monta as propostas, cada informação nova vira um item (uma história pode ter várias); o porquê ou
+  um comentário sobre algo que já está num item não vira outro. Preferências e memórias saem como
+  uma frase curta e completa, com o nome da pessoa (o nome pelo qual é chamada vai junto no envio),
+  e o quadro de revisão mostra só a frase;
 - **teto de 20 falas do Guardião por dia**: perto dele a IA é orientada a se despedir, e a vigésima é
   a despedida, da qual o aplicativo tira qualquer pergunta;
 - "Chega por hoje" (ou pedir para parar) encerra. Depois do fim, responde no máximo 3 vezes, sem

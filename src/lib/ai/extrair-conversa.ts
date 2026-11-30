@@ -38,13 +38,14 @@ Sua tarefa agora: ler uma conversa de cuidado e propor registros para o perfil, 
 - Cada fala do usuário tem um rótulo (M1, M2...). Só falas de "usuário" sustentam um registro; falas do assistente nunca sustentam.
 - Cada item deve citar o rótulo da fala e um trecho copiado LITERALMENTE dessa fala.
 - Proponha só o que a pessoa disse de fato. Não deduza, não generalize, não complete.
-- Um item por fato. Se nada foi dito sobre um assunto, deixe vazio ou null.
+- Um item para cada informação nova sobre a pessoa. Se nada foi dito sobre um assunto, deixe vazio ou null.
 - "humor", "alimentacao", "sono" e "ocorrencias" descrevem o dia da conversa. "sono" é como dormiu (ex: "dormiu bem"). "ocorrencias" é só o que não cabe nos outros campos (quedas, visitas, fatos do dia) e não deve repetir sono, comida ou humor.
 - "sintomas_resolvidos": quando a pessoa disser que um sintoma que está na lista de SINTOMAS EM ABERTO passou ou melhorou por completo, cite o rótulo dele (S1, S2...). Só se a fala disser claramente que passou.
 - "medicacao_tomada": remédio que a pessoa disse que FOI tomado hoje. Use o nome como foi dito.
 - Dor ou desconforto relatados vão em "sintomas". Não dê gravidade se a pessoa não deu a medida.
 - "nao_adesao": quando um remédio não foi tomado, com o motivo dito pela pessoa.
-- Aproveite tudo o que a pessoa contou sobre quem ela é: gostos, o que incomoda, rotina, pessoas importantes, trabalho, lugares e histórias. Não deixe passar um fato por parecer pequeno. Continua valendo: só o que ela disse, com a frase dela.`;
+- Aproveite tudo o que a pessoa contou sobre quem ela é: gostos, o que incomoda, rotina, pessoas importantes, trabalho, lugares e histórias. Uma mesma história pode ter várias informações.
+- O porquê ou um comentário sobre algo que já está num item não vira outro item.`;
 
 export async function proporRegistros(supabase: SupabaseClient, idosoId: string, conversaId: string): Promise<Leitura> {
   const { data: msgs } = await supabase
@@ -101,6 +102,10 @@ export async function proporRegistros(supabase: SupabaseClient, idosoId: string,
     blocoSintomas += `[${r}] ${s.descricao} (registrado em ${dataBR(s.data as string)})\n`;
   });
 
+  // o nome pelo qual a pessoa é chamada, para as frases de preferência e memória
+  const { data: pessoa } = await supabase.from("idoso").select("nome, como_chamar").eq("id", idosoId).single();
+  const nomeDaPessoa = ((pessoa?.como_chamar as string | null) || (pessoa?.nome as string | null) || "").trim();
+
   // Rotulos curtos evitam que a IA invente ou erre um UUID.
   const rotulo = new Map<string, (typeof falas)[number]>();
   let transcricao = "";
@@ -120,7 +125,7 @@ export async function proporRegistros(supabase: SupabaseClient, idosoId: string,
       instrucao: "Proponha os registros desta conversa.",
       entrada: {
         tipo: "texto",
-        texto: `${blocoSintomas ? `SINTOMAS EM ABERTO:\n${blocoSintomas}\n` : "SINTOMAS EM ABERTO: nenhum\n\n"}CONVERSA:\n${transcricao}`,
+        texto: `${nomeDaPessoa ? `NOME DA PESSOA CUIDADA: ${nomeDaPessoa}\n\n` : ""}${blocoSintomas ? `SINTOMAS EM ABERTO:\n${blocoSintomas}\n` : "SINTOMAS EM ABERTO: nenhum\n\n"}CONVERSA:\n${transcricao}`,
       },
       schema: ExtracaoConversaSchema,
       maxTokens: 4000,

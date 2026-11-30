@@ -160,15 +160,15 @@ export const ExtracaoConversaSchema = z.object({
   preferencias: z.array(
     z.object({
       categoria: z.enum(["comunicacao", "agrada", "incomoda", "rotina", "alimentacao"]),
-      chave: z.string().describe("Rótulo curto, ex: Café da manhã."),
-      valor: z.string(),
+      chave: z.string().describe("O assunto em poucas palavras."),
+      valor: z.string().describe("Frase curta e completa, com o nome da pessoa. Ex: Antônio gosta de ver jogos de tênis."),
       ...Citacao,
     }),
   ),
   memorias: z.array(
     z.object({
-      titulo: z.string(),
-      conteudo: z.string(),
+      titulo: z.string().describe("O assunto em poucas palavras."),
+      conteudo: z.string().describe("Frase curta e completa, com o nome da pessoa. Ex: Antônio estudou em um colégio interno."),
       ...Citacao,
     }),
   ),

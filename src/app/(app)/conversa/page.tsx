@@ -45,16 +45,11 @@ function rotuloConversa(c: Conversa, daPessoa?: string) {
 /** Campos editaveis de cada tipo de proposta. */
 function camposDe(d: DadosProposta): { campo: string; rotulo: string; valor: string }[] {
   switch (d.tipo) {
+    // a frase se entende sozinha: o assunto (chave, título) é guardado sem virar campo
     case "preferencia":
-      return [
-        { campo: "chave", rotulo: "Sobre", valor: d.chave },
-        { campo: "valor", rotulo: "O quê", valor: d.valor },
-      ];
+      return [{ campo: "valor", rotulo: "O que anotar", valor: d.valor }];
     case "memoria":
-      return [
-        { campo: "titulo", rotulo: "Título", valor: d.titulo },
-        { campo: "conteudo", rotulo: "Memória", valor: d.conteudo },
-      ];
+      return [{ campo: "conteudo", rotulo: "O que anotar", valor: d.conteudo }];
     case "humor":
       return [{ campo: "valor", rotulo: "Humor", valor: d.valor }];
     case "diario":
