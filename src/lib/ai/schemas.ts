@@ -206,7 +206,7 @@ export const ExtracaoConversaSchema = z.object({
 });
 export type ExtracaoConversa = z.infer<typeof ExtracaoConversaSchema>;
 
-/** Um passo da conversa com a própria pessoa cuidada: a IA escreve, o aplicativo decide. */
+/** Um passo da conversa com a própria pessoa cuidada: a IA escreve a frase, o aplicativo decide o assunto. */
 export const TurnoIdosoSchema = z.object({
   reacao: z.string().describe("Uma frase curta e calorosa sobre o que a pessoa acabou de dizer. Sem pergunta."),
   assuntos_cobertos: z.array(z.string()).describe("Códigos, dentre os assuntos listados, que a última fala da pessoa já respondeu."),

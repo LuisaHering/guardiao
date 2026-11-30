@@ -12,6 +12,7 @@ import { rotuloHorario } from "@/lib/medicacao";
 import { ROTULO_TIPO, type DadosProposta, type Proposta } from "@/lib/propostas";
 import { dataBR } from "@/lib/data-br";
 import { ConversaIdoso } from "@/components/conversa-idoso";
+import { Balao } from "@/components/balao";
 
 type Conversa = {
   id: string;
@@ -527,17 +528,3 @@ function ConversaDaRede() {
   );
 }
 
-function Balao({ souEu, autor, texto }: { souEu: boolean; autor: string; texto: string }) {
-  return (
-    <div className={`flex flex-col gap-0.5 ${souEu ? "items-end" : "items-start"}`}>
-      <span className="text-xs text-subtle">{autor}</span>
-      <p
-        className={`max-w-[85%] whitespace-pre-wrap rounded-2xl px-3 py-2 text-sm ${
-          souEu ? "bg-primary text-white" : "bg-panel text-ink"
-        }`}
-      >
-        {texto}
-      </p>
-    </div>
-  );
-}
