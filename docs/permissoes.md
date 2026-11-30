@@ -318,6 +318,14 @@ da IA. Quem cuida não dispara nem liga. Testado em `20261129090000_visao_360_so
 **Limites:** não há agendamento: se ninguém da família abrir o aplicativo, o resumo fica com a data
 antiga, que aparece na tela. A visão 360 envia à IA o nome e os registros de saúde.
 
+## Link do convite com outra conta aberta
+
+O convite só pode ser aceito pela conta do e-mail convidado (conferido no banco). Se o navegador
+já está conectado em outra conta, a página **diz qual é** e oferece sair **só deste navegador** para
+criar a conta convidada ou entrar com ela, ou continuar na conta atual. O e-mail convidado não é
+mostrado: o banco responde apenas se é ou não a conta conectada
+(`20261129200000_convite_diz_se_e_para_esta_conta.sql`, testada na migração).
+
 ## Modo cuidar
 
 Quem é da família pode tocar em **"Vou cuidar hoje"**, uma linha no painel abaixo de como a pessoa

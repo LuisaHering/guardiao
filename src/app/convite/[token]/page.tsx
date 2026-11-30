@@ -12,6 +12,7 @@ type Info = {
   papel: string;
   aceito: boolean;
   expirado: boolean;
+  para_esta_conta?: boolean;
 };
 
 type Estado = "carregando" | "deslogado" | "ok" | "invalido";
@@ -26,6 +27,8 @@ export default function AceitarConvitePage() {
   const [info, setInfo] = useState<Info | null>(null);
   const [ocupado, setOcupado] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
+  // a conta conectada neste navegador, que pode não ser a do convite
+  const [contaAberta, setContaAberta] = useState("");
 
   const carregar = useCallback(async () => {
     const {
@@ -40,6 +43,7 @@ export default function AceitarConvitePage() {
       setEstado("invalido");
       return;
     }
+    setContaAberta(user.email ?? "");
     setInfo(data as Info);
     setEstado("ok");
   }, [supabase, token]);
@@ -59,6 +63,14 @@ export default function AceitarConvitePage() {
     }
     router.push("/painel");
     router.refresh();
+  }
+
+  /** Sai só deste navegador (os outros aparelhos da conta continuam conectados). */
+  async function trocarDeConta(destino: string) {
+    setOcupado(true);
+    await supabase.auth.signOut({ scope: "local" });
+    // recarrega por inteiro: nada da conta anterior fica na tela
+    window.location.assign(destino);
   }
 
   return (
@@ -107,6 +119,31 @@ export default function AceitarConvitePage() {
               <p className="text-sm text-subtle">Este convite já foi aceito.</p>
             ) : info.expirado ? (
               <p className="text-sm text-subtle">Este convite expirou. Peça um novo.</p>
+            ) : info.para_esta_conta === false ? (
+              <>
+                <p className="text-base text-ink">
+                  Este navegador já está conectado nesta conta:
+                  <span className="mt-1 block font-semibold [overflow-wrap:anywhere]">{contaAberta}</span>
+                </p>
+                <p className="text-sm text-subtle">
+                  O convite é para outro e-mail. Se ele é para você, saia desta conta neste navegador e
+                  crie a conta com o e-mail convidado. Se é para outra pessoa, mande o link para ela.
+                </p>
+                <Button variant="primary" onClick={() => trocarDeConta(`/login?convite=${token}`)} disabled={ocupado} className="mx-auto">
+                  {ocupado ? "Saindo..." : "Sair e criar minha conta"}
+                </Button>
+                <button
+                  type="button"
+                  disabled={ocupado}
+                  onClick={() => trocarDeConta(`/login?convite=${token}&modo=entrar`)}
+                  className="min-h-11 text-sm text-primary underline underline-offset-4"
+                >
+                  Sair e entrar com uma conta que já tenho
+                </button>
+                <Link href="/painel" className="text-sm text-subtle hover:text-ink hover:underline">
+                  Continuar na conta atual
+                </Link>
+              </>
             ) : (
               <>
                 <p className="text-sm text-ink">
