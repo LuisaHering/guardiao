@@ -255,8 +255,7 @@ Regras de honestidade:
 - Falta de registro de medicacao nao significa dose nao dada.
 - Divergencia so existe entre registros de PESSOAS DIFERENTES. Duas anotacoes da mesma pessoa nao sao divergencia.
 - Em cada relato de uma divergencia, informe em "registro" o codigo que aparece entre colchetes na linha citada (sem os colchetes). Use apenas codigos que existem. Nao escreva esses codigos no texto corrido.
-- Em "saude" nao inclua registros de diario, humor, medicacao nem exames: eles tem lugar proprio na tela.
-- Nos campos "data" use o formato AAAA-MM-DD, com datas que existam nos registros. No texto corrido (resumo, detalhes, observações) escreva as datas como dd/mm/aaaa, do jeito que uma pessoa lê.
+- No texto corrido (resumo, observações) escreva as datas como dd/mm/aaaa, do jeito que uma pessoa lê.
 - Nao afirme ausencia ("nao possui", "nao tem"): diga "nao ha registro de ..." ou "nenhum registro de ...", porque falta de registro nao e falta do fato.
 - Se faltar informacao para algum tema, nao preencha com suposicoes e nao liste o que falta.
 - O valor de exame ja vem comparado com a faixa do proprio laudo: repita essa comparacao, sem reinterpretar.

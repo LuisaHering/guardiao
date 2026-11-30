@@ -10,6 +10,8 @@ import { cn } from "@/lib/cn";
 type Props = {
   rotulo: React.ReactNode;
   variante?: "quadro" | "linha" | "texto";
+  /** nome de uma seção da tela: maior que o que está dentro dela */
+  grande?: boolean;
   /** já começa aberto (quem chegou por um link para esta parte) */
   abertoDeInicio?: boolean;
   children: React.ReactNode;
@@ -25,7 +27,7 @@ export function TituloDeLinha({ titulo, resumo }: { titulo: string; resumo: stri
   );
 }
 
-export function Recolhido({ rotulo, variante = "quadro", abertoDeInicio = false, children }: Props) {
+export function Recolhido({ rotulo, variante = "quadro", grande = false, abertoDeInicio = false, children }: Props) {
   const [aberto, setAberto] = useState(abertoDeInicio);
   const linha = variante === "linha";
   const texto = variante === "texto";
@@ -39,6 +41,7 @@ export function Recolhido({ rotulo, variante = "quadro", abertoDeInicio = false,
           "flex items-center gap-2 text-left font-medium",
           texto ? "min-h-11 w-fit text-sm text-primary" : "min-h-14 justify-between text-base text-ink",
           !texto && (linha ? "px-1 hover:bg-panel" : "rounded-xl bg-panel px-4"),
+          grande && "text-lg",
         )}
       >
         {rotulo}

@@ -1,7 +1,7 @@
 "use client";
 
-// O quadro "Fora da faixa agora" e a linha compacta de um valor de exame. A Visão 360 e o
-// "Acompanhamento" do painel usam estes mesmos (regra em lib/tendencia.ts).
+// A linha compacta de um valor de exame, usada na Visão 360 e no "Acompanhamento" do painel,
+// e o quadro "Fora da faixa agora" do painel (regra em lib/tendencia.ts).
 
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
@@ -42,14 +42,13 @@ export function Valor({ m, data }: { m: MedidaDeExame; data?: boolean }) {
   const detalhe = [data && dataBR(m.data), fora && `faixa ${textoFaixa(m.refMin, m.refMax)}`].filter(Boolean).join(" · ");
   return (
     <li className="border-t border-line py-2 first:border-0">
-      <p className={cn("flex items-baseline justify-between gap-3 text-base", fora ? "text-warn" : "text-ink")}>
-        <span>
+      <p className="flex items-baseline justify-between gap-3 text-[15px] text-ink">
+        <span>{m.nome}</span>
+        {/* fora da faixa: cor e losango no valor, para não depender só da cor */}
+        <strong className={cn("whitespace-nowrap font-semibold", fora && "text-warn")}>
           {fora && <span className="mr-1.5" aria-hidden>◆</span>}
-          {m.nome}
-          {fora && <span className="sr-only">, {posicaoNaFaixa(m)} da faixa do laudo</span>}
-        </span>
-        <strong className="whitespace-nowrap">
           {fmt(m.valor)} {m.unidade ?? ""}
+          {fora && <span className="sr-only">, {posicaoNaFaixa(m)} da faixa do laudo</span>}
         </strong>
       </p>
       {detalhe && <p className="text-sm text-subtle">{detalhe}</p>}

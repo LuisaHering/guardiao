@@ -9,7 +9,7 @@ import { Button, Card } from "@/components/ui";
 import { IACarregando } from "@/components/ia-carregando";
 import { Recolhido } from "@/components/recolhido";
 import { PautaEmAberto, quantosNaPauta, type ItemDePauta } from "@/components/pauta-em-aberto";
-import { SaudeVisao, type ItemDeSaude } from "@/components/saude-visao";
+import { SaudeVisao } from "@/components/saude-visao";
 import { JaConferidas, ParaConferir, useDivergencias } from "@/components/divergencias-visao";
 import { AVISO_PLANO_GRATIS, NOME_PROVEDOR } from "@/lib/ai/nome-provedor";
 import type { Divergencia } from "@/lib/divergencias";
@@ -18,7 +18,6 @@ import { hojeBR } from "@/lib/medicacao";
 
 type Visao = {
   resumo: string;
-  saude: ItemDeSaude[];
   medicacao: { situacao: string; pontos: string[] };
   humor: string | null;
   divergencias: Divergencia[];
@@ -239,13 +238,13 @@ export default function Visao360Page() {
 
       <div className="flex flex-col border-t border-line">
         {idosoId && (
-          <Recolhido variante="linha" rotulo="Saúde">
-            <SaudeVisao idosoId={idosoId} itens={visao?.saude ?? []} />
+          <Recolhido variante="linha" grande rotulo="Saúde">
+            <SaudeVisao idosoId={idosoId} />
           </Recolhido>
         )}
 
         {visao && (
-          <Recolhido variante="linha" rotulo="Remédios e humor">
+          <Recolhido variante="linha" grande rotulo="Remédios e humor">
             <div className="flex flex-col gap-1">
               <p className="text-sm text-ink">{visao.medicacao.situacao}</p>
               {visao.medicacao.pontos.length > 0 && (
@@ -261,20 +260,21 @@ export default function Visao360Page() {
         )}
 
         {pauta.length > 0 && (
-          <Recolhido variante="linha" rotulo={`Pauta médica: ${quantosNaPauta(pauta.length)}`}>
+          <Recolhido variante="linha" grande rotulo={`Pauta médica: ${quantosNaPauta(pauta.length)}`}>
             <PautaEmAberto itens={pauta} />
           </Recolhido>
         )}
 
         {estado.conferencias.length > 0 && (
-          <Recolhido variante="linha" rotulo={`Já conferidas (${estado.conferencias.length})`}>
+          <Recolhido variante="linha" grande rotulo={`Já conferidas (${estado.conferencias.length})`}>
             <JaConferidas estado={estado} />
           </Recolhido>
         )}
 
-        <Recolhido variante="linha" rotulo="Como esta visão é feita" abertoDeInicio={abrirComo}>
+        <Recolhido variante="linha" grande rotulo="Como esta visão é feita" abertoDeInicio={abrirComo}>
           <p className="text-sm text-subtle">
-            A IA monta o panorama a partir do que foi registrado: saúde, medicação, humor, consultas e exames.
+            A IA monta o resumo, os remédios e o humor a partir do que foi registrado. &quot;Saúde&quot; vem
+            direto dos registros, sem texto da IA.
             Quando pessoas diferentes registram coisas que não coincidem, a diferença aparece em &quot;Para
             conferir&quot;, sem que o sistema decida quem tem razão.
           </p>
@@ -289,7 +289,7 @@ export default function Visao360Page() {
 
       {visao && (
         <p className="text-xs text-subtle">
-          Feito por IA a partir dos registros. Não é diagnóstico nem orientação médica: confira com quem
+          O resumo é feito por IA a partir dos registros. Não é diagnóstico nem orientação médica: confira com quem
           convive com a pessoa e leve as dúvidas ao médico.
         </p>
       )}

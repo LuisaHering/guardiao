@@ -107,23 +107,6 @@ export const Visao360Schema = z.object({
   resumo: z
     .string()
     .describe("Panorama atual da pessoa, só com o que os registros mostram."),
-  saude: z.array(
-    z.object({
-      titulo: z.string(),
-      detalhe: z.string(),
-      fonte: z.enum([
-        "condicao",
-        "alergia",
-        "sintoma",
-        "exame",
-        "consulta",
-        "diario",
-        "medicacao",
-        "humor",
-      ]),
-      data: z.string().nullable().describe("Data AAAA-MM-DD do registro, se houver."),
-    }),
-  ),
   medicacao: z.object({
     situacao: z
       .string()

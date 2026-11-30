@@ -1,25 +1,48 @@
 "use client";
 
-// "Saúde" na Visão 360. Os exames vêm primeiro: o que está fora da faixa à vista e o
-// histórico por data guardado (valores do banco, sem texto da IA; regra em lib/tendencia.ts).
-// Depois, o que a IA organizou sobre condições, alergias, sintomas e consultas.
+// "Saúde" na Visão 360: um quadro por assunto, com o título dentro dele. Tudo vem direto dos
+// registros, sem texto da IA. Nos exames, o que está fora da faixa fica à vista e o histórico
+// por data abre com um toque (regra em lib/tendencia.ts).
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
+import { createClient } from "@/lib/supabase/client";
 import { Recolhido, TituloDeLinha } from "@/components/recolhido";
-import { estaFora, QuadroForaDaFaixa, useMedidas, Valor } from "@/components/fora-da-faixa";
+import { estaFora, useMedidas, Valor } from "@/components/fora-da-faixa";
 import type { MedidaDeExame } from "@/lib/medidas";
+import { carregarFicha, type FichaDeSaude } from "@/lib/ficha-saude";
 import { foraDaFaixaAgora } from "@/lib/tendencia";
 import { dataBR } from "@/lib/data-br";
 
-export type ItemDeSaude = { titulo: string; detalhe: string; fonte: string; data: string | null };
+const DIAS_DE_SINTOMAS = 30;
+const DIAS_DE_CONSULTAS = 90;
 
-// exames, diário, humor e medicação têm lugar próprio: não se repetem a partir do texto da IA
-const GRUPOS = [
-  ["condicao", "Condições"],
-  ["alergia", "Alergias"],
-  ["sintoma", "Sintomas"],
-  ["consulta", "Consultas"],
-] as const;
+type Sintoma = { id: string; data: string; descricao: string; resolvido_em: string | null };
+type Consulta = { id: string; data: string; medico: string | null; especialidade: string | null; resumo: string | null };
+type Registros = { ficha: FichaDeSaude; sintomas: Sintoma[]; consultas: Consulta[]; falhou: boolean };
+
+function Quadro({ titulo, aviso, children }: { titulo: string; aviso?: string; children: React.ReactNode }) {
+  return (
+    <section className="rounded-xl border border-line bg-card px-4 pb-3 pt-3">
+      <div className="flex items-baseline justify-between gap-2 border-b border-line pb-2">
+        <h3 className="text-base font-semibold text-ink">{titulo}</h3>
+        {aviso && <span className="text-sm text-warn">{aviso}</span>}
+      </div>
+      <div>{children}</div>
+    </section>
+  );
+}
+
+function Item({ nome, detalhe, children }: { nome: string; detalhe?: string; children?: React.ReactNode }) {
+  return (
+    <div className="border-t border-line py-2 first:border-0">
+      {/* o texto é o que foi digitado; só a primeira letra sobe */}
+      <p className="text-[15px] text-ink first-letter:uppercase">{nome}</p>
+      {detalhe && <p className="text-sm text-subtle">{detalhe}</p>}
+      {children}
+    </div>
+  );
+}
 
 function PorData({ medidas }: { medidas: MedidaDeExame[] }) {
   // um item por dia; no mesmo dia pode haver mais de um laudo
@@ -69,56 +92,128 @@ function PorData({ medidas }: { medidas: MedidaDeExame[] }) {
 
 function Exames({ idosoId }: { idosoId: string }) {
   const lido = useMedidas(idosoId);
+  const fora = lido && !lido.falhou ? foraDaFaixaAgora(lido.medidas) : [];
 
-  if (!lido) return <p className="text-sm text-subtle">Carregando...</p>;
-  if (lido.falhou) return <p className="text-sm text-danger" role="alert">Não consegui carregar os exames. Confira a internet.</p>;
-  if (!lido.medidas.length) return <p className="text-sm text-subtle">Nenhum resultado conferido ainda.</p>;
-
-  const fora = foraDaFaixaAgora(lido.medidas);
   return (
-    <div className="flex flex-col gap-1">
-      {fora.length > 0 ? (
-        <QuadroForaDaFaixa fora={fora} />
+    <Quadro titulo="Exames" aviso={fora.length ? `${fora.length} fora da faixa` : undefined}>
+      {!lido ? (
+        <p className="pt-2 text-sm text-subtle">Carregando...</p>
+      ) : lido.falhou ? (
+        <p className="pt-2 text-sm text-danger" role="alert">Não consegui carregar os exames. Confira a internet.</p>
+      ) : !lido.medidas.length ? (
+        <p className="pt-2 text-sm text-subtle">Nenhum resultado conferido ainda.</p>
       ) : (
-        <p className="text-sm text-subtle">Nenhum item fora da faixa agora.</p>
+        <>
+          {fora.length > 0 ? (
+            <ul>
+              {fora.map((m) => (
+                <Valor key={m.nome} m={m} data />
+              ))}
+            </ul>
+          ) : (
+            <p className="pt-2 text-sm text-subtle">Nenhum item fora da faixa agora.</p>
+          )}
+          <Recolhido variante="texto" rotulo="Ver todos os exames, por data">
+            <PorData medidas={lido.medidas} />
+          </Recolhido>
+        </>
       )}
-      <Recolhido variante="texto" rotulo="Ver todos os exames, por data">
-        <PorData medidas={lido.medidas} />
-      </Recolhido>
-    </div>
+    </Quadro>
   );
 }
 
-const Grupo = ({ nome, children }: { nome: string; children: React.ReactNode }) => (
-  <section className="flex flex-col gap-2 pt-2">
-    <h3 className="text-sm font-semibold text-subtle">{nome}</h3>
-    {children}
-  </section>
-);
+function useRegistros(idosoId: string): Registros | null {
+  const [registros, setRegistros] = useState<Registros | null>(null);
 
-export function SaudeVisao({ idosoId, itens }: { idosoId: string; itens: ItemDeSaude[] }) {
+  useEffect(() => {
+    let cancelado = false;
+    (async () => {
+      const supabase = createClient();
+      const desde = (dias: number) => new Date(Date.now() - dias * 86_400_000).toISOString();
+      const [ficha, sintomas, consultas] = await Promise.all([
+        carregarFicha(supabase, idosoId),
+        supabase
+          .from("sintoma")
+          .select("id, data, descricao, resolvido_em")
+          .eq("idoso_id", idosoId)
+          .is("deleted_at", null)
+          .gte("data", desde(DIAS_DE_SINTOMAS))
+          .order("data", { ascending: false })
+          .limit(20),
+        supabase
+          .from("consulta")
+          .select("id, data, medico, especialidade, resumo")
+          .eq("idoso_id", idosoId)
+          .is("deleted_at", null)
+          .gte("data", desde(DIAS_DE_CONSULTAS))
+          .order("data", { ascending: false })
+          .limit(10),
+      ]);
+      if (cancelado) return;
+      setRegistros({
+        ficha,
+        sintomas: (sintomas.data ?? []) as Sintoma[],
+        consultas: (consultas.data ?? []) as Consulta[],
+        falhou: ficha.falhou || !!sintomas.error || !!consultas.error,
+      });
+    })();
+    return () => {
+      cancelado = true;
+    };
+  }, [idosoId]);
+
+  return registros;
+}
+
+/** Um assunto sem registro não ganha quadro: ausência de registro não vira afirmação. */
+export function SaudeVisao({ idosoId }: { idosoId: string }) {
+  const registros = useRegistros(idosoId);
+
   return (
     <>
-      <Grupo nome="Exames">
-        <Exames idosoId={idosoId} />
-      </Grupo>
-      {GRUPOS.map(([fonte, nome]) => {
-        const doGrupo = itens.filter((i) => i.fonte === fonte);
-        if (!doGrupo.length) return null;
-        return (
-          <Grupo key={fonte} nome={nome}>
-            {doGrupo.map((item, i) => (
-              <div key={i}>
-                <p className="text-base text-ink">
-                  {item.titulo}
-                  {item.data ? ` · ${dataBR(item.data)}` : ""}
-                </p>
-                <p className="text-sm text-subtle">{item.detalhe}</p>
-              </div>
-            ))}
-          </Grupo>
-        );
-      })}
+      <Exames idosoId={idosoId} />
+      {!registros && <p className="text-sm text-subtle">Carregando...</p>}
+      {registros?.falhou && (
+        <p className="text-sm text-danger" role="alert">Não consegui carregar todos os registros de saúde. Confira a internet.</p>
+      )}
+      {!!registros?.ficha.condicoes.length && (
+        <Quadro titulo="Condições">
+          {registros.ficha.condicoes.map((c) => (
+            <Item key={c.nome} nome={c.nome} />
+          ))}
+        </Quadro>
+      )}
+      {!!registros?.ficha.alergias.length && (
+        <Quadro titulo="Alergias">
+          {registros.ficha.alergias.map((a) => (
+            <Item key={a.substancia} nome={a.substancia} detalhe={[a.gravidade, a.reacao].filter(Boolean).join(" · ")} />
+          ))}
+        </Quadro>
+      )}
+      {!!registros?.sintomas.length && (
+        <Quadro titulo="Sintomas">
+          {registros.sintomas.map((s) => (
+            <Item
+              key={s.id}
+              nome={s.descricao}
+              detalhe={`${dataBR(s.data)}${s.resolvido_em ? ` · resolvido em ${dataBR(s.resolvido_em)}` : ""}`}
+            />
+          ))}
+        </Quadro>
+      )}
+      {!!registros?.consultas.length && (
+        <Quadro titulo="Consultas">
+          {registros.consultas.map((c) => (
+            <Item key={c.id} nome={c.especialidade || "Consulta"} detalhe={[dataBR(c.data), c.medico].filter(Boolean).join(" · ")}>
+              {c.resumo && (
+                <Recolhido variante="texto" rotulo="Ler o que foi registrado">
+                  <p className="whitespace-pre-line text-sm text-subtle">{c.resumo}</p>
+                </Recolhido>
+              )}
+            </Item>
+          ))}
+        </Quadro>
+      )}
     </>
   );
 }
