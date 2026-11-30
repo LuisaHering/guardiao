@@ -374,10 +374,8 @@ function ComoEsta({ dados, nome }: { dados: Dados; nome: string }) {
             {dados.humor ? (
               <span className="block w-fit rounded-full bg-primary-soft px-3 py-1 text-base font-medium text-primary first-letter:uppercase">{dados.humor}</span>
             ) : (
-              // o rodapé diz se o dia foi contado: esta frase não pode contradizer
-              <p className="text-sm text-subtle">
-                {dados.diaContado ? "O dia de hoje foi contado, sem dizer o humor." : "Hoje ainda não contaram como está."}
-              </p>
+              // com o dia contado sem humor não há frase: o rodapé já diz que foi contado
+              !dados.diaContado && <p className="text-sm text-subtle">Hoje ainda não contaram como está.</p>
             )}
             {foto && (
               <div className="text-sm text-subtle">
