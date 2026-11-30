@@ -291,6 +291,17 @@ Os registros em si não mudam. Testado em `20261129180000_divergencia_conferida.
 **Limites:** diferença que envolva doses de remédio não entra em "Para conferir", porque esses
 registros não são citados. Visões geradas antes de 29/11/2026 não guardam os códigos.
 
+### Exame fora da faixa
+
+**Continua valendo até um resultado mais recente do mesmo item mostrar que voltou à faixa**
+(decisão de 29/11/2026). Um exame novo que não mediu o item não apaga o anterior, e um resultado
+sem faixa no laudo não diz que voltou. Há no máximo um aviso aberto por item: o anterior fecha
+quando chega um resultado mais novo. A regra está em `lib/tendencia.ts` (painel e Visão 360, com
+testes) e em `20261129190000_fora_da_faixa_vale_ate_voltar.sql` (avisos, testada na migração).
+
+**Limite:** o resumo da Visão 360 é escrito pela IA. Ela é orientada a citar todos os itens fora da
+faixa, mas o texto não é conferido por regra.
+
 ### Visão 360 sozinha
 
 Vem **desligada**, e só o administrador liga, na própria visão 360, onde a tela avisa que os

@@ -3,7 +3,8 @@ import { exigirMembro, respostaErro } from "@/lib/ai/acesso";
 import { REGRAS_BASE } from "@/lib/ai/comum";
 import { extrair } from "@/lib/ai/ia";
 import { Visao360Schema } from "@/lib/ai/schemas";
-import { fmt, posicaoNaFaixa, rotuloPosicao } from "@/lib/tendencia";
+import { fmt, foraDaFaixaAgora, porItem, rotuloPosicao, type Medida } from "@/lib/tendencia";
+import { carregarMedidas } from "@/lib/medidas";
 import { descreverAgenda } from "@/lib/medicacao";
 import { carregarFicha } from "@/lib/ficha-saude";
 import { montarDivergencias, type Citavel, type TipoDeRegistro } from "@/lib/divergencias";
@@ -39,7 +40,7 @@ export async function POST(req: NextRequest) {
       { data: diario },
       { data: humores },
       { data: consultas },
-      { data: resultados },
+      exame,
       { data: vinculos },
       { data: alertas },
       { data: pauta },
@@ -83,12 +84,7 @@ export async function POST(req: NextRequest) {
         .gte("data", desde(90))
         .order("data")
         .limit(10),
-      supabase
-        .from("exame_resultado")
-        .select(
-          "valor, unidade, ref_min, ref_max, analito:analito_id(nome_canonico, fundido_em, idoso_id), exame:exame_id(data, deleted_at)",
-        )
-        .limit(500),
+      carregarMedidas(supabase, id),
       supabase.from("vinculo").select("usuario_id, papel").eq("idoso_id", id).is("deleted_at", null),
       supabase
         .from("alerta")
@@ -101,7 +97,7 @@ export async function POST(req: NextRequest) {
     ]);
 
     // sem a ficha, o panorama diria que não há alergia ou remédio: melhor não gerar
-    if (saude.falhou) {
+    if (saude.falhou || exame.falhou) {
       return Response.json({ erro: "Não consegui carregar os dados de saúde. Tente de novo." }, { status: 500 });
     }
     const { condicoes, alergias, remedios: meds } = saude;
@@ -135,24 +131,6 @@ export async function POST(req: NextRequest) {
         .order("data")
         .limit(300);
       registros = (data ?? []) as typeof registros;
-    }
-
-    // Exames: ultimo resultado por exame (e o anterior), com a comparacao feita aqui, por regra.
-    type Res = {
-      valor: number;
-      unidade: string | null;
-      ref_min: number | null;
-      ref_max: number | null;
-      analito: { nome_canonico: string; fundido_em: string | null; idoso_id: string } | null;
-      exame: { data: string | null; deleted_at: string | null } | null;
-    };
-    const porExame = new Map<string, { data: string; r: Res }[]>();
-    for (const r of (resultados ?? []) as unknown as Res[]) {
-      if (!r.analito || r.analito.fundido_em || r.analito.idoso_id !== id) continue;
-      if (!r.exame?.data || r.exame.deleted_at) continue;
-      const lista = porExame.get(r.analito.nome_canonico) ?? [];
-      lista.push({ data: r.exame.data, r });
-      porExame.set(r.analito.nome_canonico, lista);
     }
 
     const linhas: string[] = [];
@@ -230,18 +208,19 @@ export async function POST(req: NextRequest) {
     }
     if (!(consultas ?? []).length) linhas.push("(nenhuma)");
 
+    // Exames: a comparacao com a faixa e a escolha do que vale sao feitas aqui, por regra.
+    const exames = porItem(exame.medidas);
+    const texto = (m: Medida) => `${m.nome} | ${dia(m.data)} | ${fmt(m.valor)} ${m.unidade ?? ""} | ${rotuloPosicao(m)}`;
     linhas.push("", "## Exames (resultado mais recente de cada um; a comparacao com a faixa do laudo ja esta feita)");
-    for (const [nome, lista] of porExame) {
-      lista.sort((a, b) => new Date(b.data).getTime() - new Date(a.data).getTime());
-      const [ult, ant] = lista;
-      const situacao = rotuloPosicao({ valor: ult.r.valor, refMin: ult.r.ref_min, refMax: ult.r.ref_max });
-      linhas.push(
-        `${nome} | ${dia(ult.data)} | ${fmt(ult.r.valor)} ${ult.r.unidade ?? ""} | ${situacao}${
-          ant ? ` | anterior: ${fmt(ant.r.valor)} em ${dia(ant.data)}` : ""
-        }`,
-      );
+    for (const [ult, ant] of exames.values()) {
+      linhas.push(`${texto(ult)}${ant ? ` | anterior: ${fmt(ant.valor)} em ${dia(ant.data)}` : ""}`);
     }
-    if (!porExame.size) linhas.push("(nenhum exame confirmado)");
+    if (!exames.size) linhas.push("(nenhum exame confirmado)");
+
+    const foraAgora = foraDaFaixaAgora(exame.medidas);
+    linhas.push("", "## Fora da faixa agora (continua valendo ate um resultado mais recente do mesmo item mostrar que voltou)");
+    for (const m of foraAgora) linhas.push(texto(m));
+    if (!foraAgora.length) linhas.push("(nenhum item)");
 
     linhas.push("", "## Alertas dos ultimos 30 dias");
     for (const a of alertas ?? []) {
@@ -255,7 +234,7 @@ export async function POST(req: NextRequest) {
       humor: humores?.length ?? 0,
       registros_medicacao: registros.length,
       consultas: consultas?.length ?? 0,
-      exames: porExame.size,
+      exames: exames.size,
     };
     const total = Object.values(base).reduce((s, n) => s + n, 0);
     const abertasPauta = pauta?.length ?? 0;
@@ -280,7 +259,8 @@ Regras de honestidade:
 - Nos campos "data" use o formato AAAA-MM-DD, com datas que existam nos registros. No texto corrido (resumo, detalhes, observações) escreva as datas como dd/mm/aaaa, do jeito que uma pessoa lê.
 - Nao afirme ausencia ("nao possui", "nao tem"): diga "nao ha registro de ..." ou "nenhum registro de ...", porque falta de registro nao e falta do fato.
 - Se faltar informacao para algum tema, nao preencha com suposicoes e nao liste o que falta.
-- O valor de exame ja vem comparado com a faixa do proprio laudo: repita essa comparacao, sem reinterpretar.`,
+- O valor de exame ja vem comparado com a faixa do proprio laudo: repita essa comparacao, sem reinterpretar.
+- O "resumo" cita TODOS os itens da secao "Fora da faixa agora", cada um com a data do seu exame, mesmo que venha de um exame antigo. Um exame mais novo que nao mediu um item nao apaga o resultado anterior dele.`,
       instrucao: `Registros atuais:\n\n${linhas.join("\n")}\n\nMonte a visao 360.`,
       schema: Visao360Schema,
     });
