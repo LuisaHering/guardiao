@@ -5,9 +5,10 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { useRole } from "@/lib/role-context";
 import { Card } from "@/components/ui";
+import { Recolhido, TituloDeLinha } from "@/components/recolhido";
 import { calcularCompletude, type ResultadoCompletude } from "@/lib/completude";
 
-export function CompletudePerfil() {
+function useCompletude(): ResultadoCompletude | null {
   const supabase = createClient();
   const membership = useRole();
   const idosoId = membership?.idosoId;
@@ -88,6 +89,47 @@ export function CompletudePerfil() {
     carregar();
   }, [carregar]);
 
+  return resultado;
+}
+
+const NAO_MEDE = "Isto mede o que já foi registrado, não a qualidade do cuidado.";
+const TUDO_PREENCHIDO = "Tudo o que o sistema pede já está preenchido.";
+
+function OQueFalta({ proximos }: { proximos: ResultadoCompletude["proximos"] }) {
+  return proximos.length > 0 ? (
+    <div className="flex flex-col gap-1.5">
+      <p className="text-xs text-subtle">Para avançar, o que mais ajuda agora:</p>
+      {proximos.slice(0, 3).map((p) => (
+        <Link
+          key={p.id}
+          href={p.href}
+          className="flex items-baseline justify-between gap-3 rounded-lg px-2 py-1.5 text-sm hover:bg-panel"
+        >
+          <span className="text-ink">{p.rotulo}</span>
+          <span className="text-xs text-subtle">{p.dica}</span>
+        </Link>
+      ))}
+    </div>
+  ) : (
+    <p className="text-sm text-ink">{TUDO_PREENCHIDO}</p>
+  );
+}
+
+/** Uma linha que abre, para o "Acompanhamento" do painel da família. */
+export function LinhaDoPerfil() {
+  const resultado = useCompletude();
+  if (!resultado) return null;
+  return (
+    <Recolhido variante="linha" rotulo={<TituloDeLinha titulo="Perfil" resumo={`${resultado.percentual}% preenchido`} />}>
+      <OQueFalta proximos={resultado.proximos} />
+      <p className="text-xs text-subtle">{NAO_MEDE}</p>
+    </Recolhido>
+  );
+}
+
+export function CompletudePerfil() {
+  const resultado = useCompletude();
+
   if (!resultado) return null;
 
   const { percentual, proximos } = resultado;
@@ -111,27 +153,9 @@ export function CompletudePerfil() {
         <div className="h-full rounded-full bg-primary" style={{ width: `${percentual}%` }} />
       </div>
 
-      {proximos.length > 0 ? (
-        <div className="flex flex-col gap-1.5">
-          <p className="text-xs text-subtle">Para avançar, o que mais ajuda agora:</p>
-          {proximos.slice(0, 3).map((p) => (
-            <Link
-              key={p.id}
-              href={p.href}
-              className="flex items-baseline justify-between gap-3 rounded-lg px-2 py-1.5 text-sm hover:bg-panel"
-            >
-              <span className="text-ink">{p.rotulo}</span>
-              <span className="text-xs text-subtle">{p.dica}</span>
-            </Link>
-          ))}
-        </div>
-      ) : (
-        <p className="text-sm text-ink">Tudo o que o sistema pede já está preenchido.</p>
-      )}
+      <OQueFalta proximos={proximos} />
 
-      <p className="text-xs text-subtle">
-        Isto mede o que já foi registrado, não a qualidade do cuidado.
-      </p>
+      <p className="text-xs text-subtle">{NAO_MEDE}</p>
     </Card>
   );
 }

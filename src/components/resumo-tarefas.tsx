@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
-import { Card } from "@/components/ui";
+import { Recolhido, TituloDeLinha } from "@/components/recolhido";
 import { hojeBR } from "@/lib/medicacao";
 import { COLUNAS_REGISTRO_TAREFA, COLUNAS_TAREFA, tarefasDoDia, type ItemTarefa, type RegistroTarefa, type Tarefa } from "@/lib/tarefas";
 
@@ -36,13 +36,10 @@ export function ResumoTarefas({ idosoId }: { idosoId: string }) {
   const respondidas = itens.filter((i) => i.registro).length;
 
   return (
-    <Card className="flex flex-col gap-2">
-      <div className="flex items-center justify-between gap-2">
-        <h2 className="text-xs font-semibold uppercase tracking-wide text-subtle">
-          Tarefas de hoje: {respondidas} de {itens.length} respondidas
-        </h2>
-        <Link href="/tarefas" className="text-xs text-primary hover:underline">Ver tarefas</Link>
-      </div>
+    <Recolhido
+      variante="linha"
+      rotulo={<TituloDeLinha titulo="Tarefas de hoje" resumo={`${respondidas} de ${itens.length} respondidas`} />}
+    >
       {itens.map((i) => (
         <div key={i.tarefa.id} className="flex flex-wrap justify-between gap-2 text-sm">
           <span className="text-ink">{i.tarefa.titulo}</span>
@@ -51,6 +48,9 @@ export function ResumoTarefas({ idosoId }: { idosoId: string }) {
           </span>
         </div>
       ))}
-    </Card>
+      <Link href="/tarefas" className="inline-flex min-h-9 w-fit items-center text-sm font-medium text-primary underline underline-offset-4">
+        Ver tarefas
+      </Link>
+    </Recolhido>
   );
 }

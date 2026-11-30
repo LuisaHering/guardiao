@@ -2,13 +2,13 @@
 
 import { SemAcesso } from "@/components/sem-acesso";
 import { useCallback, useEffect, useState } from "react";
-import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { useRole } from "@/lib/role-context";
 import { Button, Card } from "@/components/ui";
 import { IACarregando } from "@/components/ia-carregando";
 import { Recolhido } from "@/components/recolhido";
+import { PautaEmAberto, quantosNaPauta, type ItemDePauta } from "@/components/pauta-em-aberto";
 import { SaudeVisao, type ItemDeSaude } from "@/components/saude-visao";
 import { JaConferidas, ParaConferir, useDivergencias } from "@/components/divergencias-visao";
 import { AVISO_PLANO_GRATIS, NOME_PROVEDOR } from "@/lib/ai/nome-provedor";
@@ -24,8 +24,6 @@ type Visao = {
   divergencias: Divergencia[];
   base?: Record<string, number>;
 };
-
-type ItemDePauta = { id: string; titulo: string; detalhe: string | null };
 
 /** Desligada de início: ligada, os registros vão para a IA sem ninguém tocar em nada. */
 function AtualizarSozinha({ idosoId }: { idosoId: string }) {
@@ -263,18 +261,8 @@ export default function Visao360Page() {
         )}
 
         {pauta.length > 0 && (
-          <Recolhido variante="linha" rotulo={`Pauta médica: ${pauta.length} ${pauta.length === 1 ? "item em aberto" : "itens em aberto"}`}>
-            <ul className="flex flex-col gap-2">
-              {pauta.map((p) => (
-                <li key={p.id} className="text-sm text-ink">
-                  {p.titulo}
-                  {p.detalhe && <span className="block text-subtle">{p.detalhe}</span>}
-                </li>
-              ))}
-            </ul>
-            <Link href="/pauta" className="inline-flex min-h-9 w-fit items-center text-sm font-medium text-primary underline underline-offset-4">
-              Abrir a Pauta médica
-            </Link>
+          <Recolhido variante="linha" rotulo={`Pauta médica: ${quantosNaPauta(pauta.length)}`}>
+            <PautaEmAberto itens={pauta} />
           </Recolhido>
         )}
 

@@ -4,14 +4,12 @@
 // histórico por data guardado (valores do banco, sem texto da IA; regra em lib/tendencia.ts).
 // Depois, o que a IA organizou sobre condições, alergias, sintomas e consultas.
 
-import { useEffect, useState } from "react";
 import Link from "next/link";
-import { createClient } from "@/lib/supabase/client";
-import { Recolhido } from "@/components/recolhido";
-import { carregarMedidas, type MedidaDeExame } from "@/lib/medidas";
-import { fmt, foraDaFaixaAgora, posicaoNaFaixa, textoFaixa } from "@/lib/tendencia";
+import { Recolhido, TituloDeLinha } from "@/components/recolhido";
+import { estaFora, QuadroForaDaFaixa, useMedidas, Valor } from "@/components/fora-da-faixa";
+import type { MedidaDeExame } from "@/lib/medidas";
+import { foraDaFaixaAgora } from "@/lib/tendencia";
 import { dataBR } from "@/lib/data-br";
-import { cn } from "@/lib/cn";
 
 export type ItemDeSaude = { titulo: string; detalhe: string; fonte: string; data: string | null };
 
@@ -22,32 +20,6 @@ const GRUPOS = [
   ["sintoma", "Sintomas"],
   ["consulta", "Consultas"],
 ] as const;
-
-const estaFora = (m: MedidaDeExame) => {
-  const posicao = posicaoNaFaixa(m);
-  return posicao === "acima" || posicao === "abaixo";
-};
-
-/** Uma linha por valor: nome à esquerda, valor à direita; a faixa só no que está fora. */
-function Valor({ m, data }: { m: MedidaDeExame; data?: boolean }) {
-  const fora = estaFora(m);
-  const detalhe = [data && dataBR(m.data), fora && `faixa ${textoFaixa(m.refMin, m.refMax)}`].filter(Boolean).join(" · ");
-  return (
-    <li className="border-t border-line py-2 first:border-0">
-      <p className={cn("flex items-baseline justify-between gap-3 text-base", fora ? "text-warn" : "text-ink")}>
-        <span>
-          {fora && <span className="mr-1.5" aria-hidden>◆</span>}
-          {m.nome}
-          {fora && <span className="sr-only">, {posicaoNaFaixa(m)} da faixa do laudo</span>}
-        </span>
-        <strong className="whitespace-nowrap">
-          {fmt(m.valor)} {m.unidade ?? ""}
-        </strong>
-      </p>
-      {detalhe && <p className="text-sm text-subtle">{detalhe}</p>}
-    </li>
-  );
-}
 
 function PorData({ medidas }: { medidas: MedidaDeExame[] }) {
   // um item por dia; no mesmo dia pode haver mais de um laudo
@@ -69,12 +41,10 @@ function PorData({ medidas }: { medidas: MedidaDeExame[] }) {
             key={dia}
             variante="linha"
             rotulo={
-              <span className="flex flex-col py-1">
-                {dia}
-                <span className="text-sm font-normal text-subtle">
-                  {todas.length} {todas.length === 1 ? "item" : "itens"} · {fora ? `${fora} fora da faixa` : "nenhum fora da faixa"}
-                </span>
-              </span>
+              <TituloDeLinha
+                titulo={dia}
+                resumo={`${todas.length} ${todas.length === 1 ? "item" : "itens"} · ${fora ? `${fora} fora da faixa` : "nenhum fora da faixa"}`}
+              />
             }
           >
             {[...laudos].map(([id, valores]) => (
@@ -98,18 +68,7 @@ function PorData({ medidas }: { medidas: MedidaDeExame[] }) {
 }
 
 function Exames({ idosoId }: { idosoId: string }) {
-  const [lido, setLido] = useState<{ medidas: MedidaDeExame[]; falhou: boolean } | null>(null);
-
-  useEffect(() => {
-    let cancelado = false;
-    (async () => {
-      const r = await carregarMedidas(createClient(), idosoId);
-      if (!cancelado) setLido(r);
-    })();
-    return () => {
-      cancelado = true;
-    };
-  }, [idosoId]);
+  const lido = useMedidas(idosoId);
 
   if (!lido) return <p className="text-sm text-subtle">Carregando...</p>;
   if (lido.falhou) return <p className="text-sm text-danger" role="alert">Não consegui carregar os exames. Confira a internet.</p>;
@@ -119,14 +78,7 @@ function Exames({ idosoId }: { idosoId: string }) {
   return (
     <div className="flex flex-col gap-1">
       {fora.length > 0 ? (
-        <div className="rounded-lg border border-warn/60 px-3 pt-2">
-          <p className="text-sm font-semibold text-warn">Fora da faixa agora</p>
-          <ul>
-            {fora.map((m) => (
-              <Valor key={m.nome} m={m} data />
-            ))}
-          </ul>
-        </div>
+        <QuadroForaDaFaixa fora={fora} />
       ) : (
         <p className="text-sm text-subtle">Nenhum item fora da faixa agora.</p>
       )}

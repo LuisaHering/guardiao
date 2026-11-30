@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { porItem, foraDaFaixaAgora } from "../src/lib/tendencia.ts";
+import { dataCurta, porItem, foraDaFaixaAgora } from "../src/lib/tendencia.ts";
 
 const m = (nome, data, valor, refMin, refMax, criadoEm) => ({ nome, data, valor, unidade: "mg/dL", refMin, refMax, criadoEm });
 const emAberto = (lista) => foraDaFaixaAgora(lista).map((x) => `${x.nome} ${x.data}`);
@@ -39,4 +39,8 @@ test("abaixo da faixa também fica em aberto", () => {
 test("cada item vem com os resultados do mais novo para o mais antigo", () => {
   const itens = porItem([m("Glicose", "2026-03-10", 92, 70, 99), glicoseAcima]);
   assert.deepEqual(itens.get("Glicose").map((x) => x.data), ["2026-11-20", "2026-03-10"]);
+});
+
+test("uma data sem horário aparece no próprio dia", () => {
+  assert.equal(dataCurta("2026-11-23"), "23/11/2026");
 });

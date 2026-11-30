@@ -262,7 +262,10 @@ hoje, se o dia foi contado e o próximo exame ou consulta com data), **o que pre
 quando há algo) e **o que aconteceu** nos últimos 7 dias. O **resumo da IA** fica em um quadro próprio, abaixo do primeiro
 cartão; num panorama sem o resumo curto, aparecem as duas primeiras frases do resumo completo, com o link
 "ler o resto na visão 360". Remédios da semana, exames fora da faixa,
-tarefas, pauta e perfil ficam em "Acompanhamento", recolhido. Cada informação aparece uma vez só.
+tarefas, pauta e perfil ficam em "Acompanhamento", recolhido, num quadro só: **fechado, o título já
+avisa quantos itens de exame estão fora da faixa**; aberto, mostra direto esses exames (o mesmo
+quadro da Visão 360) e os remédios, e deixa tarefas, pauta e perfil em uma linha cada. Cada
+informação aparece uma vez só.
 O painel da própria pessoa cuidada não mudou.
 
 As novidades são **frases montadas por regra**, sem IA (`src/lib/novidades.ts`, com testes). Os

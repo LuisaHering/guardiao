@@ -8,11 +8,9 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { useRole } from "@/lib/role-context";
 import { PrecisaDeVoce } from "@/components/precisa-de-voce";
-import { AdesaoSemana } from "@/components/adesao-semana";
+import { Acompanhamento } from "@/components/acompanhamento";
 import { AlertasNoPainel } from "@/components/alertas-no-painel";
-import { ExamesForaDaFaixa } from "@/components/exames-fora-da-faixa";
-import { ResumoTarefas } from "@/components/resumo-tarefas";
-import { CompletudePerfil } from "@/components/completude-perfil";
+import type { ItemDePauta } from "@/components/pauta-em-aberto";
 import { IACarregando } from "@/components/ia-carregando";
 import { LinhaVouCuidar } from "@/components/modo-cuidar";
 import { resumoDoPainel } from "@/lib/resumo-curto";
@@ -56,7 +54,7 @@ type Dados = {
   semMarcar: { consultas: number; exames: number };
   resumo: Resumo | null;
   automatica: boolean;
-  pauta: number;
+  pauta: ItemDePauta[];
   falhou: boolean;
 };
 
@@ -103,7 +101,7 @@ async function carregar(idosoId: string, clinico: boolean): Promise<Dados> {
         ? supabase.from("visao_360").select("conteudo, gerado_em").eq("idoso_id", idosoId).order("gerado_em", { ascending: false }).limit(1)
         : Promise.resolve({ data: [], error: null }),
       supabase.from("idoso").select("visao_auto").eq("id", idosoId).maybeSingle(),
-      supabase.from("item_pauta").select("id", { count: "exact", head: true }).eq("idoso_id", idosoId).is("resolvido_em", null).is("deleted_at", null),
+      supabase.from("item_pauta").select("id, titulo, detalhe").eq("idoso_id", idosoId).is("resolvido_em", null).is("deleted_at", null).order("created_at", { ascending: false }).limit(20),
       supabase.from("consulta").select("retorno_em").eq("idoso_id", idosoId).is("deleted_at", null).gte("retorno_em", hoje).order("retorno_em").limit(1),
       supabase.from("consulta_agendar").select("status, dia").eq("idoso_id", idosoId).in("status", ["falta_marcar", "marcada"]),
     ]);
@@ -217,7 +215,7 @@ async function carregar(idosoId: string, clinico: boolean): Promise<Dados> {
     },
     resumo,
     automatica: !!idoso.data?.visao_auto,
-    pauta: pauta.count ?? 0,
+    pauta: (pauta.data ?? []) as ItemDePauta[],
     falhou: !!(diario.error || meds.error),
   };
 }
@@ -304,7 +302,14 @@ export function PainelFamilia() {
           <AlertasNoPainel idosoId={idosoId} />
         </div>
         <div className="order-5">
-          <Acompanhamento idosoId={idosoId} dados={dados} clinico={clinico} />
+          <Acompanhamento
+            idosoId={idosoId}
+            remedios={dados.remedios}
+            doses={dados.doses}
+            pauta={dados.pauta}
+            clinico={clinico}
+            quando={dados}
+          />
         </div>
       </div>
     </div>
@@ -470,37 +475,3 @@ function OQueAconteceu({ dados }: { dados: Dados }) {
   );
 }
 
-function Acompanhamento({ idosoId, dados, clinico }: { idosoId: string; dados: Dados; clinico: boolean }) {
-  const [aberto, setAberto] = useState(false);
-  return (
-    <section className="flex flex-col gap-3" aria-label="Acompanhamento">
-      <button
-        type="button"
-        aria-expanded={aberto}
-        onClick={() => setAberto((a) => !a)}
-        className="flex min-h-14 items-center justify-between gap-2 rounded-xl border border-line bg-card px-4 text-left hover:bg-panel"
-      >
-        <span>
-          <span className="block text-base font-medium text-ink">Acompanhamento</span>
-          <span className="block text-sm text-subtle">
-            Remédios da semana{clinico ? ", exames fora da faixa" : ""}, tarefas e perfil
-          </span>
-        </span>
-        <span className={cn("text-xl text-subtle transition-transform", aberto && "rotate-90")} aria-hidden>›</span>
-      </button>
-      {aberto && (
-        <>
-          <AdesaoSemana remedios={dados.remedios} registros={dados.doses} />
-          {clinico && <ExamesForaDaFaixa idosoId={idosoId} />}
-          {clinico && <ResumoTarefas idosoId={idosoId} />}
-          {dados.pauta > 0 && (
-            <Link href="/pauta" className="rounded-xl border border-line bg-card px-4 py-3 text-sm text-ink hover:bg-panel">
-              Pauta médica: {dados.pauta} {dados.pauta === 1 ? "item em aberto" : "itens em aberto"}
-            </Link>
-          )}
-          <CompletudePerfil />
-        </>
-      )}
-    </section>
-  );
-}

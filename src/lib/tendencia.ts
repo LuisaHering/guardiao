@@ -7,6 +7,8 @@ export function fmt(n: number | null | undefined) {
 }
 
 export function dataCurta(iso: string) {
+  // uma data sem horário já é o dia certo: lida como horário, voltaria um dia no Brasil
+  if (iso.length <= 10) return iso.split("-").reverse().join("/");
   return new Date(iso).toLocaleDateString("pt-BR", {
     day: "2-digit",
     month: "2-digit",

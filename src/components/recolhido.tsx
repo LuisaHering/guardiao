@@ -15,6 +15,16 @@ type Props = {
   children: React.ReactNode;
 };
 
+/** O nome da linha e, embaixo, o que ela guarda. */
+export function TituloDeLinha({ titulo, resumo }: { titulo: string; resumo: string }) {
+  return (
+    <span className="flex flex-col py-1">
+      {titulo}
+      <span className="text-sm font-normal text-subtle">{resumo}</span>
+    </span>
+  );
+}
+
 export function Recolhido({ rotulo, variante = "quadro", abertoDeInicio = false, children }: Props) {
   const [aberto, setAberto] = useState(abertoDeInicio);
   const linha = variante === "linha";
