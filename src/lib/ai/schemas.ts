@@ -148,9 +148,6 @@ export const Visao360Schema = z.object({
         .describe("Descrição neutra da diferença, sem dizer quem tem razão."),
     }),
   ),
-  lacunas: z
-    .array(z.string())
-    .describe("O que não dá para saber por falta de registros."),
 });
 export type Visao360Gerada = z.infer<typeof Visao360Schema>;
 

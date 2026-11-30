@@ -18,7 +18,7 @@ import { cn } from "@/lib/cn";
 
 const PRIMEIROS = 5;
 
-type Exame = {
+export type ExameComValores = {
   id: string;
   tipo: string | null;
   laboratorio: string | null;
@@ -33,8 +33,11 @@ type Exame = {
   }[];
 };
 
-const COLUNAS =
+export const COLUNAS_EXAME =
   "id, tipo, laboratorio, data, arquivo_url, exame_resultado(valor, unidade, ref_min, ref_max, analito:analito_id(nome_canonico))";
+
+type Exame = ExameComValores;
+const COLUNAS = COLUNAS_EXAME;
 
 const alvoDe = (r: Exame["exame_resultado"][number]) => ({ valor: Number(r.valor), refMin: r.ref_min, refMax: r.ref_max });
 
@@ -51,15 +54,18 @@ function selo(e: Exame): { texto: string; fora: boolean } | null {
   return comFaixa.length ? { texto: "tudo na faixa", fora: false } : null;
 }
 
-function ListaDeValores({ valores }: { valores: Exame["exame_resultado"] }) {
+export function ListaDeValores({ valores }: { valores: Exame["exame_resultado"] }) {
   return (
     <ul className="flex flex-col gap-2">
       {valores.map((r, i) => {
         if (r.valor === null) return null;
         const alvo = alvoDe(r);
+        const fora = estaFora(r);
         return (
           <li key={i} className="border-t border-line pt-2 first:border-0 first:pt-0">
-            <p className="text-base text-ink">
+            {/* fora da faixa: cor e losango, para não depender só da cor */}
+            <p className={cn("text-base", fora ? "font-medium text-warn" : "text-ink")}>
+              {fora && <span className="mr-1.5" aria-hidden>◆</span>}
               {r.analito?.nome_canonico ?? "Item"}: <strong>{fmt(alvo.valor)} {r.unidade ?? ""}</strong>
             </p>
             {(r.ref_min !== null || r.ref_max !== null) && (

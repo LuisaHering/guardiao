@@ -273,10 +273,12 @@ só quando esperam por quem está vendo; apagar um pedido fica na página de ped
 
 ### Visão 360
 
-A tela mostra primeiro o resumo curto (ou o começo do completo) e **"Para conferir"**; o resto abre
-em linhas: saúde e exames, remédios e humor, o que falta saber, as já conferidas e "Como esta visão
-é feita" (onde ficam a atualização diária e o aviso sobre o envio). "Atualizar" avisa que os
-registros vão para a IA e pede confirmação.
+A tela mostra primeiro o **resumo sempre inteiro** e **"Para conferir"**; o resto abre em linhas, na
+própria tela: saúde; **exames** (todos os feitos, separados por data, com o que está fora da faixa
+em destaque; os valores vêm do banco, sem texto da IA); remédios e humor; a pauta médica em aberto;
+as já conferidas; e "Como esta visão é feita" (onde ficam a atualização diária e o aviso sobre o
+envio). Não há lista de "o que falta saber": a IA apontava lacunas sem utilidade (decisão de
+29/11/2026). "Atualizar" avisa que os registros vão para a IA e pede confirmação.
 
 **Uma divergência só existe entre pessoas diferentes** (decisão de 29/11/2026). A IA apenas cita o
 código de cada registro (diário, sintoma, "como estava" ou consulta); quem registrou e quando vêm do

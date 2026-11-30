@@ -9,23 +9,26 @@ import { useRole } from "@/lib/role-context";
 import { Badge, Button, Card } from "@/components/ui";
 import { IACarregando } from "@/components/ia-carregando";
 import { Recolhido } from "@/components/recolhido";
+import { ExamesPorData } from "@/components/exames-por-data";
 import { JaConferidas, ParaConferir, useDivergencias } from "@/components/divergencias-visao";
 import { AVISO_PLANO_GRATIS, NOME_PROVEDOR } from "@/lib/ai/nome-provedor";
 import type { Divergencia } from "@/lib/divergencias";
-import { resumoDoPainel } from "@/lib/resumo-curto";
 import { quandoFoi } from "@/lib/novidades";
 import { hojeBR } from "@/lib/medicacao";
 
 type Visao = {
-  destaque?: string;
   resumo: string;
   saude: { titulo: string; detalhe: string; fonte: string; data: string | null }[];
   medicacao: { situacao: string; pontos: string[] };
   humor: string | null;
   divergencias: Divergencia[];
-  lacunas: string[];
   base?: Record<string, number>;
 };
+
+/** O que já tem lugar próprio na tela não se repete em "Saúde" (vale para visões antigas também). */
+const FORA_DE_SAUDE = new Set(["exame", "diario", "humor", "medicacao"]);
+
+type ItemDePauta = { id: string; titulo: string; detalhe: string | null };
 
 const FONTE: Record<string, string> = {
   condicao: "Condição",
@@ -100,8 +103,7 @@ export default function Visao360Page() {
   const [visao, setVisao] = useState<Visao | null>(null);
   const [geradoEm, setGeradoEm] = useState<string | null>(null);
   const [suficiente, setSuficiente] = useState(true);
-  const [abertas, setAbertas] = useState(0);
-  const [completo, setCompleto] = useState(false);
+  const [pauta, setPauta] = useState<ItemDePauta[]>([]);
   const abrirComo = !!useSearchParams().get("como");
   const [gerando, setGerando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
@@ -111,20 +113,22 @@ export default function Visao360Page() {
       setCarregando(false);
       return;
     }
-    const [{ data: v }, { count }] = await Promise.all([
+    const [{ data: v }, { data: p }] = await Promise.all([
       supabase
         .from("visao_360")
         .select("conteudo, gerado_em")
         .eq("idoso_id", idosoId)
         .order("gerado_em", { ascending: false })
         .limit(1),
-      // A pauta médica não é copiada para o texto da IA: aqui só se conta o que está em aberto.
+      // A pauta médica é lida da própria tabela, nunca copiada para o texto da IA.
       supabase
         .from("item_pauta")
-        .select("id", { count: "exact", head: true })
+        .select("id, titulo, detalhe")
         .eq("idoso_id", idosoId)
         .is("resolvido_em", null)
-        .is("deleted_at", null),
+        .is("deleted_at", null)
+        .order("created_at", { ascending: false })
+        .limit(20),
     ]);
     const ultima = v?.[0];
     if (ultima?.conteudo) {
@@ -135,7 +139,7 @@ export default function Visao360Page() {
         // conteúdo ilegível: trata como se não houvesse visão gerada
       }
     }
-    setAbertas(count ?? 0);
+    setPauta((p ?? []) as ItemDePauta[]);
     setCarregando(false);
   }, [supabase, idosoId]);
 
@@ -189,7 +193,7 @@ export default function Visao360Page() {
     );
   }
 
-  const curto = visao ? resumoDoPainel(visao) : null;
+  const saude = (visao?.saude ?? []).filter((s) => !FORA_DE_SAUDE.has(s.fonte));
   const base = visao?.base
     ? Object.entries({
         sintomas: ["sintoma", "sintomas"],
@@ -249,23 +253,15 @@ export default function Visao360Page() {
         </Card>
       )}
 
-      {visao && curto?.texto && (
-        <div className="flex flex-col gap-1">
-          <p className="text-lg leading-relaxed text-ink">{completo ? visao.resumo : curto.texto}</p>
-          {(curto.soOComeco || curto.texto !== visao.resumo) && (
-            <button type="button" aria-expanded={completo} onClick={() => setCompleto((x) => !x)} className="min-h-9 w-fit text-sm font-medium text-primary underline underline-offset-4">
-              {completo ? "Mostrar menos" : "Ler o resumo completo"}
-            </button>
-          )}
-        </div>
-      )}
+      {/* aqui o resumo aparece sempre inteiro */}
+      {visao && <p className="text-base leading-relaxed text-ink">{visao.resumo}</p>}
 
       {visao && <ParaConferir estado={estado} />}
 
       <div className="flex flex-col border-t border-line">
-        {visao && visao.saude.length > 0 && (
-          <Recolhido variante="linha" rotulo="Saúde e exames">
-            {visao.saude.map((s, i) => (
+        {saude.length > 0 && (
+          <Recolhido variante="linha" rotulo="Saúde">
+            {saude.map((s, i) => (
               <div key={i} className="flex flex-col gap-0.5 border-t border-line pt-3 first:border-0 first:pt-0">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="text-sm font-medium text-ink">{s.titulo}</p>
@@ -277,6 +273,12 @@ export default function Visao360Page() {
                 <p className="text-sm text-subtle">{s.detalhe}</p>
               </div>
             ))}
+          </Recolhido>
+        )}
+
+        {idosoId && (
+          <Recolhido variante="linha" rotulo="Exames">
+            <ExamesPorData idosoId={idosoId} />
           </Recolhido>
         )}
 
@@ -296,21 +298,20 @@ export default function Visao360Page() {
           </Recolhido>
         )}
 
-        {visao && visao.lacunas.length > 0 && (
-          <Recolhido variante="linha" rotulo="O que falta saber">
-            <ul className="list-disc pl-5 text-sm text-subtle">
-              {visao.lacunas.map((l, i) => (
-                <li key={i}>{l}</li>
+        {pauta.length > 0 && (
+          <Recolhido variante="linha" rotulo={`Pauta médica: ${pauta.length} ${pauta.length === 1 ? "item em aberto" : "itens em aberto"}`}>
+            <ul className="flex flex-col gap-2">
+              {pauta.map((p) => (
+                <li key={p.id} className="text-sm text-ink">
+                  {p.titulo}
+                  {p.detalhe && <span className="block text-subtle">{p.detalhe}</span>}
+                </li>
               ))}
             </ul>
+            <Link href="/pauta" className="inline-flex min-h-9 w-fit items-center text-sm font-medium text-primary underline underline-offset-4">
+              Abrir a Pauta médica
+            </Link>
           </Recolhido>
-        )}
-
-        {abertas > 0 && (
-          <Link href="/pauta" className="flex min-h-14 items-center justify-between gap-2 border-b border-line px-1 text-base font-medium text-ink hover:bg-panel">
-            Pauta médica: {abertas} {abertas === 1 ? "item em aberto" : "itens em aberto"}
-            <span className="text-xl text-subtle" aria-hidden>›</span>
-          </Link>
         )}
 
         {estado.conferencias.length > 0 && (
