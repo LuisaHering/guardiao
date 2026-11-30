@@ -52,7 +52,7 @@ A primeira semana foi de idealização do projeto (definição de tema, cliente 
 - Gráfico de tendência por analito, com a faixa de referência de cada laudo
 - Observações por IA sobre sintomas, diário e medicação, com a evidência de cada uma
 - Diretivas antecipadas: questionário guiado, PDF assinável e versionado, imutável depois de gerado, com registro de quem preencheu
-- Visão 360: panorama feito por IA que mostra relatos divergentes sem decidir quem tem razão, e aponta o que ainda não dá para saber
+- Visão 360: panorama feito por IA que mostra relatos divergentes de pessoas diferentes sem decidir quem tem razão, com os registros originais e "Já conferi", e aponta o que ainda não dá para saber
 - Alertas com estado de leitura por pessoa: exame fora da faixa, alergia nova, mudança de medicação e silêncio de registro (a cuidadora é avisada primeiro e, se persistir, a família)
 - Painel da família: como a pessoa está hoje (foto, humor e resumo curto), o que precisa de você e as novidades em frases, com quem registrou; remédios da semana, exames fora da faixa, tarefas e perfil ficam em "Acompanhamento"
 - Consulta para marcar: anota qual médico falta marcar (inclusive no fim da consulta), acompanha até o dia, com tarefa, lembretes e destaque quando passa de uma semana

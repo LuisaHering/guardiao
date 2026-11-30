@@ -139,9 +139,8 @@ export const Visao360Schema = z.object({
       tema: z.string(),
       relatos: z.array(
         z.object({
-          quem: z.string().describe("Nome exato de quem registrou, como na lista fornecida."),
-          relato: z.string(),
-          data: z.string().nullable().describe("Data AAAA-MM-DD do registro."),
+          registro: z.string().describe("Código do registro citado, o que aparece entre colchetes, sem os colchetes. Ex: S1 ou D2."),
+          relato: z.string().describe("O que esse registro diz sobre o tema, com as palavras mais próximas das originais."),
         }),
       ),
       observacao: z

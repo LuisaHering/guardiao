@@ -54,6 +54,7 @@ cuida recebe o operacional, e não os alertas clínicos.
 | Marcar um sintoma como resolvido, ou reabrir | qualquer membro | **banco** (mesmo gatilho, só para os campos da resolução) |
 | Ver ou mexer nos dados de outro idoso | ninguém | **banco** (RLS por vínculo) |
 | Cuidador ler observações, visão 360 e diretivas | não | **banco** (leitura só para familiar e titular) |
+| Marcar uma divergência como conferida, ou voltar a mostrá-la | quem é da família | **banco** (RLS; quem cuida não lê nem grava, e a conferência não é reescrita) |
 | Criar pasta e enviar documento | só o administrador | **banco** |
 | Quem cuida ver pasta, ou documento não marcado que não enviou | não | **banco** (inclui o arquivo no Storage) |
 | Cuidador ler alertas clínicos ou o texto de alerta de outra pessoa | não | **banco** |
@@ -269,6 +270,24 @@ As novidades são **frases montadas por regra**, sem IA (`src/lib/novidades.ts`,
 Alertas. Em "Precisa de você", as revisões do
 administrador abrem o mesmo pop-up; pedidos para a família entram
 só quando esperam por quem está vendo; apagar um pedido fica na página de pedidos.
+
+### Visão 360
+
+A tela mostra primeiro o resumo curto (ou o começo do completo) e **"Para conferir"**; o resto abre
+em linhas: saúde e exames, remédios e humor, o que falta saber, as já conferidas e "Como esta visão
+é feita" (onde ficam a atualização diária e o aviso sobre o envio). "Atualizar" avisa que os
+registros vão para a IA e pede confirmação.
+
+**Uma divergência só existe entre pessoas diferentes** (decisão de 29/11/2026). A IA apenas cita o
+código de cada registro (diário, sintoma, "como estava" ou consulta); quem registrou e quando vêm do
+banco, e citação que não existe é descartada (`lib/divergencias.ts`, com testes). **"Já conferi"**
+guarda quem conferiu, quando e, se a pessoa quiser, o que aconteceu: com os mesmos registros a
+divergência não volta; com um registro novo, volta. Dá para "Voltar para conferir". **"Ver os
+registros"** mostra o texto original de cada um. Se um deles for removido, a divergência sai sozinha.
+Os registros em si não mudam. Testado em `20261129180000_divergencia_conferida.sql`.
+
+**Limites:** diferença que envolva doses de remédio não entra em "Para conferir", porque esses
+registros não são citados. Visões geradas antes de 29/11/2026 não guardam os códigos.
 
 ### Visão 360 sozinha
 

@@ -6,6 +6,7 @@ import { Visao360Schema } from "@/lib/ai/schemas";
 import { fmt, posicaoNaFaixa, rotuloPosicao } from "@/lib/tendencia";
 import { descreverAgenda } from "@/lib/medicacao";
 import { carregarFicha } from "@/lib/ficha-saude";
+import { montarDivergencias, type Citavel, type TipoDeRegistro } from "@/lib/divergencias";
 import { FILTRO_RELATO } from "@/lib/diario";
 import { dataBR, diaBR } from "@/lib/data-br";
 
@@ -51,7 +52,7 @@ export async function POST(req: NextRequest) {
       carregarFicha(supabase, id),
       supabase
         .from("sintoma")
-        .select("data, descricao, gravidade, duracao_declarada, autor_id, origem, resolvido_em")
+        .select("id, data, descricao, gravidade, duracao_declarada, autor_id, origem, resolvido_em")
         .eq("idoso_id", id)
         .is("deleted_at", null)
         .gte("data", desde(30))
@@ -59,7 +60,7 @@ export async function POST(req: NextRequest) {
         .limit(100),
       supabase
         .from("entrada_diario")
-        .select("data, alimentacao, ocorrencias, sono, autor_id")
+        .select("id, data, alimentacao, ocorrencias, sono, autor_id")
         .eq("idoso_id", id)
         .is("deleted_at", null)
         .or(FILTRO_RELATO)
@@ -68,7 +69,7 @@ export async function POST(req: NextRequest) {
         .limit(100),
       supabase
         .from("humor")
-        .select("data, humor, autor_id")
+        .select("id, data, humor, autor_id")
         .eq("idoso_id", id)
         .is("deleted_at", null)
         .gte("data", desde(30))
@@ -76,7 +77,7 @@ export async function POST(req: NextRequest) {
         .limit(100),
       supabase
         .from("consulta")
-        .select("data, medico, especialidade, resumo")
+        .select("id, data, medico, especialidade, resumo, autor_id")
         .eq("idoso_id", id)
         .is("deleted_at", null)
         .gte("data", desde(90))
@@ -154,8 +155,20 @@ export async function POST(req: NextRequest) {
       porExame.set(r.analito.nome_canonico, lista);
     }
 
-    const datas = new Set<string>();
     const linhas: string[] = [];
+
+    // Cada registro que a IA pode citar numa divergência vai com um código. Quem registrou e
+    // quando vêm daqui, e não do que a IA disser.
+    const citaveis = new Map<string, Citavel>();
+    const contagem: Record<string, number> = {};
+    const codigo = (letra: string, tipo: TipoDeRegistro, id: string, autor: string | null, data: string | null) => {
+      const nome = autor ? nomePorId.get(autor) : undefined;
+      if (!autor || !nome) return "";
+      contagem[letra] = (contagem[letra] ?? 0) + 1;
+      const c = `${letra}${contagem[letra]}`;
+      citaveis.set(c, { registro: `${tipo}:${id}`, autor, quem: nome, papel: papelPorNome.get(nome) ?? "", data: data ? dia(data) : null });
+      return `[${c}] `;
+    };
 
     linhas.push("## Perfil");
     linhas.push(
@@ -179,7 +192,6 @@ export async function POST(req: NextRequest) {
       const dadas = regs.filter((r) => r.status === "dada").length;
       const nao = regs.filter((r) => r.status === "nao_dada");
       const ultimo = regs.length ? regs[regs.length - 1].data : null;
-      for (const r of regs) datas.add(r.data);
       linhas.push(
         `- ${m.nome}${m.dosagem ? ` ${m.dosagem}` : ""}${m.instrucoes ? ` | ${m.instrucoes}` : ""} | agenda: ${descreverAgenda(m)} | ultimos 14 dias: ${regs.length} registro(s), ${dadas} dada(s), ${nao.length} nao dada(s)${
           nao.length ? ` (motivos: ${nao.map((r) => `${r.data} ${r.motivo ?? "sem motivo"}`).join("; ")})` : ""
@@ -190,34 +202,30 @@ export async function POST(req: NextRequest) {
 
     linhas.push("", "## Sintomas (ultimos 30 dias, com quem registrou)");
     for (const s of sintomas ?? []) {
-      datas.add(dia(s.data));
       linhas.push(
-        `${dia(s.data)} | registrado por ${quem(s.autor_id)} | gravidade ${s.gravidade ?? "?"}/5 | ${s.duracao_declarada ?? "duracao nao informada"} | ${s.descricao}${s.resolvido_em ? ` | RESOLVIDO em ${dia(s.resolvido_em)}` : ""}`,
+        `${codigo("S", "sintoma", s.id, s.autor_id, s.data)}${dia(s.data)} | registrado por ${quem(s.autor_id)} | gravidade ${s.gravidade ?? "?"}/5 | ${s.duracao_declarada ?? "duracao nao informada"} | ${s.descricao}${s.resolvido_em ? ` | RESOLVIDO em ${dia(s.resolvido_em)}` : ""}`,
       );
     }
     if (!(sintomas ?? []).length) linhas.push("(nenhum)");
 
     linhas.push("", "## Diario do cuidador (ultimos 14 dias, com quem registrou)");
     for (const d of diario ?? []) {
-      datas.add(dia(d.data));
       linhas.push(
-        `${dia(d.data)} | registrado por ${quem(d.autor_id)} | alimentacao: ${d.alimentacao ?? "-"} | sono: ${d.sono ?? "-"} | ocorrencias: ${d.ocorrencias ?? "-"}`,
+        `${codigo("D", "diario", d.id, d.autor_id, d.data)}${dia(d.data)} | registrado por ${quem(d.autor_id)} | alimentacao: ${d.alimentacao ?? "-"} | sono: ${d.sono ?? "-"} | ocorrencias: ${d.ocorrencias ?? "-"}`,
       );
     }
     if (!(diario ?? []).length) linhas.push("(nenhuma entrada)");
 
     linhas.push("", "## Humor (ultimos 30 dias)");
     for (const h of humores ?? []) {
-      datas.add(dia(h.data));
-      linhas.push(`${dia(h.data)} | registrado por ${quem(h.autor_id)} | ${h.humor}`);
+      linhas.push(`${codigo("H", "humor", h.id, h.autor_id, h.data)}${dia(h.data)} | registrado por ${quem(h.autor_id)} | ${h.humor}`);
     }
     if (!(humores ?? []).length) linhas.push("(nenhum registro de humor)");
 
     linhas.push("", "## Consultas (ultimos 90 dias)");
     for (const c of consultas ?? []) {
-      if (c.data) datas.add(dia(c.data));
       linhas.push(
-        `${c.data ? dia(c.data) : "sem data"} | ${[c.medico, c.especialidade].filter(Boolean).join(", ") || "consulta"} | ${c.resumo ?? "sem resumo"}`,
+        `${codigo("C", "consulta", c.id, c.autor_id, c.data)}${c.data ? dia(c.data) : "sem data"} | ${[c.medico, c.especialidade].filter(Boolean).join(", ") || "consulta"} | ${c.resumo ?? "sem resumo"}`,
       );
     }
     if (!(consultas ?? []).length) linhas.push("(nenhuma)");
@@ -226,7 +234,6 @@ export async function POST(req: NextRequest) {
     for (const [nome, lista] of porExame) {
       lista.sort((a, b) => new Date(b.data).getTime() - new Date(a.data).getTime());
       const [ult, ant] = lista;
-      datas.add(dia(ult.data));
       const situacao = rotuloPosicao({ valor: ult.r.valor, refMin: ult.r.ref_min, refMax: ult.r.ref_max });
       linhas.push(
         `${nome} | ${dia(ult.data)} | ${fmt(ult.r.valor)} ${ult.r.unidade ?? ""} | ${situacao}${
@@ -238,7 +245,6 @@ export async function POST(req: NextRequest) {
 
     linhas.push("", "## Alertas dos ultimos 30 dias");
     for (const a of alertas ?? []) {
-      datas.add(dia(a.gerado_em));
       linhas.push(`${dia(a.gerado_em)} | ${a.severidade ?? "-"} | ${a.natureza ?? "-"} | ${a.tipo ?? "alerta"}`);
     }
     if (!(alertas ?? []).length) linhas.push("(nenhum)");
@@ -259,7 +265,6 @@ export async function POST(req: NextRequest) {
       return Response.json({ suficiente: false, base, pautaAbertas: abertasPauta, geradoEm: gerado_em });
     }
 
-    const nomesPermitidos = [...papelPorNome.keys()];
     const visao = await extrair({
       system: `${REGRAS_BASE}
 Voce monta a "visao 360" de uma pessoa idosa: um panorama atual, em linguagem simples, para a familia, a partir dos registros fornecidos.
@@ -269,7 +274,9 @@ Regras de honestidade:
 - RELATOS DE PESSOAS DIFERENTES COEXISTEM. Quando dois registros sobre o mesmo assunto nao coincidem (por exemplo, o titular relata um sintoma e outra pessoa nao registra nada parecido no mesmo periodo, ou duas pessoas descrevem o mesmo dia de formas diferentes), coloque isso em "divergencias", com um relato de cada lado, atribuido pelo nome de quem registrou. NAO decida quem tem razao, NAO escolha uma versao e NAO use palavras como "porem" ou "na verdade" para desmentir um dos lados.
 - "Nao registrou" nao e "nao aconteceu": so afirme que algo nao ocorreu se um registro disser isso expressamente. Caso contrario, diga apenas que nao ha registro.
 - Falta de registro de medicacao nao significa dose nao dada.
-- Nos relatos use exatamente um destes nomes em "quem": ${nomesPermitidos.join("; ") || "(nenhum)"}.
+- Divergencia so existe entre registros de PESSOAS DIFERENTES. Duas anotacoes da mesma pessoa nao sao divergencia.
+- Em cada relato de uma divergencia, informe em "registro" o codigo que aparece entre colchetes na linha citada (sem os colchetes). Use apenas codigos que existem. Nao escreva esses codigos no texto corrido.
+- Em "saude" nao inclua registros de diario, humor nem medicacao: eles tem campos proprios.
 - Nos campos "data" use o formato AAAA-MM-DD, com datas que existam nos registros. No texto corrido (resumo, detalhes, observações) escreva as datas como dd/mm/aaaa, do jeito que uma pessoa lê.
 - Nao afirme ausencia ("nao possui", "nao tem"): diga "nao ha registro de ..." ou "nenhum registro de ...", porque falta de registro nao e falta do fato.
 - Se faltar informacao para algum tema, diga em "lacunas" em vez de preencher.
@@ -278,16 +285,8 @@ Regras de honestidade:
       schema: Visao360Schema,
     });
 
-    // Defesa contra relato inventado: so fica a divergencia com 2+ relatos de nomes
-    // reais e datas que existem nos registros. O papel vem do servidor, nao da IA.
-    const divergencias = visao.divergencias
-      .map((d) => ({
-        ...d,
-        relatos: d.relatos
-          .filter((r) => papelPorNome.has(r.quem) && (r.data === null || datas.has(r.data)))
-          .map((r) => ({ ...r, papel: papelPorNome.get(r.quem) as string })),
-      }))
-      .filter((d) => d.relatos.length >= 2);
+    // So fica o que se sustenta: registros que existem, de pessoas diferentes (lib/divergencias).
+    const divergencias = montarDivergencias(visao.divergencias, citaveis);
 
     const conteudo = { ...visao, divergencias, base };
     await supabase.from("visao_360").insert({

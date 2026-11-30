@@ -236,7 +236,7 @@ function PautaDaFamilia() {
         <p className="text-sm text-subtle">
           O que levar à próxima consulta de {membership.idosoNome}: dúvidas, queixas e
           coisas a perguntar. Os itens ficam aqui até serem marcados como resolvidos, e a
-          Visão 360 mostra esta lista em vez de reescrevê-la.
+          Visão 360 leva até esta lista em vez de reescrevê-la.
         </p>
       </div>
 

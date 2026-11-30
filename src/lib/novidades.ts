@@ -76,6 +76,9 @@ export const horaDe = (iso: string) =>
 const diaMes = (dia: string) => dia.split("-").reverse().slice(0, 2).join("/");
 
 /** "Hoje", "Ontem" ou "dd/mm". */
+/** "hoje às 08:10", "ontem às 19:00" ou "22/11 às 19:10". */
+export const quandoFoi = (iso: string, hoje: string): string => `${rotuloDoDia(diaDe(iso), hoje).toLowerCase()} às ${horaDe(iso)}`;
+
 export function rotuloDoDia(dia: string, hoje: string): string {
   if (dia === hoje) return "Hoje";
   const ontem = new Date(`${hoje}T12:00:00Z`);

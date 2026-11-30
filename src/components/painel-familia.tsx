@@ -24,6 +24,7 @@ import {
   horaDe,
   humorDeHoje,
   montarNovidades,
+  quandoFoi,
   rotuloDoDia,
   type Entrada,
   type Novidade,
@@ -60,8 +61,6 @@ type Dados = {
 };
 
 const diaMes = (iso: string) => iso.split("-").reverse().slice(0, 2).join("/");
-
-const quandoFoi = (iso: string, hoje: string) => `${rotuloDoDia(diaDe(iso), hoje).toLowerCase()} às ${horaDe(iso)}`;
 
 async function carregar(idosoId: string, clinico: boolean): Promise<Dados> {
   const supabase = createClient();
@@ -418,7 +417,7 @@ function ResumoDaIA({
       </p>
       {admin && !automatica && (
         <p className="text-xs text-subtle">
-          Não se atualiza sozinho. <Link href="/visao-360" className={link}>Mudar</Link>
+          Não se atualiza sozinho. <Link href="/visao-360?como=1" className={link}>Mudar</Link>
         </p>
       )}
     </section>
