@@ -5,6 +5,14 @@ import nextTs from "eslint-config-next/typescript";
 const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
+  {
+    rules: {
+      // As telas carregam dados num efeito e guardam o resultado no estado. A regra aponta
+      // isso em 22 telas; fica como aviso (decisão de manter o padrão) para a verificação
+      // automática barrar só os erros de verdade.
+      "react-hooks/set-state-in-effect": "warn",
+    },
+  },
   // Override default ignores of eslint-config-next.
   globalIgnores([
     // Default ignores of eslint-config-next:

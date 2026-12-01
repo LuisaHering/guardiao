@@ -1,6 +1,6 @@
 import type { NextRequest } from "next/server";
 import { exigirMembro, respostaErro } from "@/lib/ai/acesso";
-import { ErroIA, REGRAS_BASE } from "@/lib/ai/comum";
+import { REGRAS_BASE } from "@/lib/ai/comum";
 import { extrair } from "@/lib/ai/ia";
 import { InsightsSchema } from "@/lib/ai/schemas";
 import { FILTRO_RELATO } from "@/lib/diario";
