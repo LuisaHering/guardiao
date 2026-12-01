@@ -12,6 +12,7 @@ type Convite = {
   papel: string;
   token: string;
   aceito_em: string | null;
+  expira_em: string | null;
 };
 
 type Membro = {
@@ -24,6 +25,7 @@ type Membro = {
 
 export default function RedePage() {
   const membership = useRole();
+  const idosoId = membership?.idosoId;
   const supabase = createClient();
 
   const [convites, setConvites] = useState<Convite[]>([]);
@@ -35,23 +37,23 @@ export default function RedePage() {
   const [erro, setErro] = useState<string | null>(null);
 
   const carregar = useCallback(async () => {
-    if (!membership?.idosoId) return;
+    if (!idosoId) return;
     const { data } = await supabase
       .from("convite")
-      .select("id, email, papel, token, aceito_em")
-      .eq("idoso_id", membership.idosoId)
+      .select("id, email, papel, token, aceito_em, expira_em")
+      .eq("idoso_id", idosoId)
       .order("created_at", { ascending: false });
     setConvites((data ?? []) as Convite[]);
     const { data: vs } = await supabase
       .from("vinculo")
       .select("id, usuario_id, papel, admin, usuario:usuario_id(nome, email)")
-      .eq("idoso_id", membership.idosoId)
+      .eq("idoso_id", idosoId)
       .is("deleted_at", null)
       .order("created_at");
     setMembros((vs ?? []) as unknown as Membro[]);
     const { data: eu } = await supabase.auth.getUser();
     setMeuId(eu.user?.id ?? null);
-  }, [supabase, membership?.idosoId]);
+  }, [supabase, idosoId]);
 
   useEffect(() => {
     carregar();
@@ -71,7 +73,7 @@ export default function RedePage() {
 
   async function convidar(e: React.FormEvent) {
     e.preventDefault();
-    if (!membership?.idosoId) return;
+    if (!idosoId) return;
     setErro(null);
     setOcupado(true);
     const {
@@ -81,17 +83,27 @@ export default function RedePage() {
     const expira = new Date();
     expira.setDate(expira.getDate() + 7);
     const { error } = await supabase.from("convite").insert({
-      idoso_id: membership.idosoId,
-      email,
+      idoso_id: idosoId,
+      // o aceite compara sem maiúsculas nem espaços: o convite fica igual
+      email: email.trim().toLowerCase(),
       papel,
       admin: false,
       token,
       criado_por: user!.id,
       expira_em: expira.toISOString(),
     });
-    if (error) setErro(error.message);
-    setEmail("");
+    // com erro, o e-mail digitado fica para tentar de novo
+    if (error) setErro("Não consegui criar o convite. Confira o e-mail e a internet e tente de novo.");
+    else setEmail("");
     setOcupado(false);
+    await carregar();
+  }
+
+  /** O link deixa de valer na hora: quem abrir verá que o convite expirou. */
+  async function cancelarConvite(c: Convite) {
+    setErro(null);
+    const { error } = await supabase.from("convite").update({ expira_em: new Date().toISOString() }).eq("id", c.id);
+    if (error) setErro("Não consegui cancelar o convite. Tente de novo.");
     await carregar();
   }
 
@@ -109,7 +121,9 @@ export default function RedePage() {
     );
   }
 
-  const pendentes = convites.filter((c) => !c.aceito_em);
+  const agora = new Date().toISOString();
+  // vencido ou cancelado não está mais pendente
+  const pendentes = convites.filter((c) => !c.aceito_em && (!c.expira_em || c.expira_em > agora));
   const aceitos = convites.filter((c) => c.aceito_em);
 
   return (
@@ -200,6 +214,13 @@ export default function RedePage() {
                   Copiar
                 </Button>
               </div>
+              <button
+                type="button"
+                onClick={() => cancelarConvite(c)}
+                className="min-h-9 w-fit text-xs font-medium text-danger underline underline-offset-4"
+              >
+                Cancelar convite
+              </button>
             </div>
           ))}
         </Card>
