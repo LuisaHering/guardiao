@@ -21,7 +21,8 @@ import { dataBR, diaBR } from "@/lib/data-br";
 
 export type Leitura = { propostas: Proposta[]; descartadas: number; semFalas?: boolean };
 
-const MAX_FALAS = 60;
+/** Num dia longo, ficam as mais recentes: o fim da conversa é o que mais importa. */
+const MAX_FALAS = 120;
 
 /** Minusculas, sem acento e sem pontuacao: para comparar trecho com fala. */
 function norm(s: string) {
@@ -48,13 +49,14 @@ Sua tarefa agora: ler uma conversa de cuidado e propor registros para o perfil, 
 - O porquê ou um comentário sobre algo que já está num item não vira outro item.`;
 
 export async function proporRegistros(supabase: SupabaseClient, idosoId: string, conversaId: string): Promise<Leitura> {
-  const { data: msgs } = await supabase
+  const { data: msgs, error: falhaFalas } = await supabase
     .from("mensagem")
     .select("id, papel_emissor, conteudo, autor_id, created_at")
     .eq("conversa_id", conversaId)
-    .order("created_at")
+    .order("created_at", { ascending: false })
     .limit(MAX_FALAS);
-  const falas = (msgs ?? []).filter((m) => (m.conteudo as string)?.trim());
+  if (falhaFalas) throw new ErroIA("Não consegui ler a conversa.", 500);
+  const falas = [...(msgs ?? [])].reverse().filter((m) => (m.conteudo as string)?.trim());
   const doUsuario = falas.filter((m) => m.papel_emissor === "user");
   if (doUsuario.length === 0) {
     return { propostas: [], descartadas: 0, semFalas: true };
