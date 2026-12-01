@@ -29,6 +29,8 @@ export default function MedicacaoPage() {
   const [erro, setErro] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
   const [negando, setNegando] = useState<string | null>(null);
+  // sem carregar, a lista não pode dizer "nenhum remédio": alguém cadastraria de novo
+  const [falhou, setFalhou] = useState(false);
 
   const recarregar = () => setVersao((v) => v + 1);
 
@@ -36,12 +38,13 @@ export default function MedicacaoPage() {
     if (!idosoId) return;
     let cancelado = false;
     (async () => {
-      const [{ data: ms }, rev, { data: auth }] = await Promise.all([
+      const [{ data: ms, error: erroRemedios }, rev, { data: auth }] = await Promise.all([
         supabase.from("medicacao").select(COLUNAS_REMEDIO).eq("idoso_id", idosoId).eq("ativo", true).is("deleted_at", null).order("nome"),
         carregarRevisoes(supabase, idosoId),
         supabase.auth.getUser(),
       ]);
       if (cancelado) return;
+      setFalhou(!!erroRemedios);
       setRemedios((ms ?? []) as unknown as Remedio[]);
       setRevisoes(rev);
       setMeuId(auth.user?.id ?? null);
@@ -222,10 +225,23 @@ export default function MedicacaoPage() {
       <Card className="flex flex-col gap-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-base font-semibold text-ink">Remédios cadastrados</h2>
-          <Button className="whitespace-nowrap" variant={adicionando ? "ghost" : "primary"} onClick={() => { setAdicionando(!adicionando); setEdicao(null); }}>
-            {adicionando ? "Fechar" : "+ Adicionar remédio"}
-          </Button>
+          {!falhou && (
+            <Button className="whitespace-nowrap" variant={adicionando ? "ghost" : "primary"} onClick={() => { setAdicionando(!adicionando); setEdicao(null); }}>
+              {adicionando ? "Fechar" : "+ Adicionar remédio"}
+            </Button>
+          )}
         </div>
+
+        {falhou && (
+          <div className="flex flex-col gap-3" role="alert">
+            <p className="text-sm font-medium text-danger">
+              Não consegui carregar os remédios. Isso não quer dizer que não há remédio. Confira a internet.
+            </p>
+            <Button variant="primary" onClick={recarregar} className="w-fit">
+              Tentar de novo
+            </Button>
+          </div>
+        )}
 
         {adicionando && (
           <div className="rounded-lg border border-line p-3">
@@ -238,7 +254,7 @@ export default function MedicacaoPage() {
           </div>
         )}
 
-        {remedios.length === 0 && !adicionando && <p className="text-sm text-subtle">Nenhum remédio ativo.</p>}
+        {remedios.length === 0 && !adicionando && !falhou && <p className="text-sm text-subtle">Nenhum remédio ativo.</p>}
 
         {remedios.map((r) => {
           const meuPendente = !r.confirmado && r.autor_id === meuId;
