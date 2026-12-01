@@ -30,6 +30,25 @@ export async function exigirMembro(idosoId: string | null | undefined) {
   return { supabase, user, idoso: idoso as { id: string; nome: string } };
 }
 
+/**
+ * Para o que só a família e a própria pessoa cuidada leem (Visão 360, Observações). O banco
+ * também recusa a gravação; aqui a recusa vem antes de os registros irem para a IA.
+ */
+export async function exigirLeituraClinica(idosoId: string | null | undefined) {
+  const acesso = await exigirMembro(idosoId);
+  const { data: vinculo } = await acesso.supabase
+    .from("vinculo")
+    .select("papel")
+    .eq("idoso_id", acesso.idoso.id)
+    .eq("usuario_id", acesso.user.id)
+    .is("deleted_at", null)
+    .maybeSingle();
+  if (vinculo?.papel !== "familiar" && vinculo?.papel !== "idoso") {
+    throw new ErroIA("Isto é só para a família e para a própria pessoa cuidada.", 403);
+  }
+  return acesso;
+}
+
 export function respostaErro(e: unknown) {
   if (e instanceof ErroIA) {
     return Response.json({ erro: e.message }, { status: e.status });

@@ -1,5 +1,5 @@
 import type { NextRequest } from "next/server";
-import { exigirMembro, respostaErro } from "@/lib/ai/acesso";
+import { exigirLeituraClinica, respostaErro } from "@/lib/ai/acesso";
 import { REGRAS_BASE } from "@/lib/ai/comum";
 import { extrair } from "@/lib/ai/ia";
 import { Visao360Schema } from "@/lib/ai/schemas";
@@ -30,7 +30,7 @@ const PAPEL: Record<string, string> = {
 export async function POST(req: NextRequest) {
   try {
     const corpo = await req.json().catch(() => null);
-    const { supabase, idoso } = await exigirMembro(corpo?.idosoId);
+    const { supabase, idoso } = await exigirLeituraClinica(corpo?.idosoId);
     const id = idoso.id;
 
     const [

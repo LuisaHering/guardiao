@@ -54,6 +54,7 @@ cuida recebe o operacional, e não os alertas clínicos.
 | Marcar um sintoma como resolvido, ou reabrir | qualquer membro | **banco** (mesmo gatilho, só para os campos da resolução) |
 | Ver ou mexer nos dados de outro idoso | ninguém | **banco** (RLS por vínculo) |
 | Cuidador ler observações, visão 360 e diretivas | não | **banco** (leitura só para familiar e titular) |
+| Gravar uma visão 360 ou observações (e mandar os registros à IA para isso) | família e titular | **banco** (gravação só por quem lê) e **rota** |
 | Marcar uma divergência como conferida, ou voltar a mostrá-la | quem é da família | **banco** (RLS; quem cuida não lê nem grava, e a conferência não é reescrita) |
 | Criar pasta e enviar documento | só o administrador | **banco** |
 | Quem cuida ver pasta, ou documento não marcado que não enviou | não | **banco** (inclui o arquivo no Storage) |

@@ -1,5 +1,5 @@
 import type { NextRequest } from "next/server";
-import { exigirMembro, respostaErro } from "@/lib/ai/acesso";
+import { exigirLeituraClinica, respostaErro } from "@/lib/ai/acesso";
 import { REGRAS_BASE } from "@/lib/ai/comum";
 import { extrair } from "@/lib/ai/ia";
 import { InsightsSchema } from "@/lib/ai/schemas";
@@ -19,7 +19,7 @@ export async function POST(req: NextRequest) {
   try {
     const corpo = await req.json().catch(() => null);
     const periodo: number = PERIODOS.includes(corpo?.periodoDias) ? corpo.periodoDias : 60;
-    const { supabase, user } = await exigirMembro(corpo?.idosoId);
+    const { supabase, user } = await exigirLeituraClinica(corpo?.idosoId);
     const idosoId: string = corpo.idosoId;
 
     const desde = new Date(Date.now() - periodo * 86_400_000).toISOString();
