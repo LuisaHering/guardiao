@@ -162,6 +162,11 @@ export function ConversaIdoso() {
       </div>
 
       {erro && <p className="text-lg text-danger" role="alert">{erro}</p>}
+      {erro && !ultima && !pensando && (
+        <Button variant="primary" onClick={() => enviar("")} className="h-14 w-fit px-6 text-lg">
+          Tentar de novo
+        </Button>
+      )}
 
       <form onSubmit={mandar} className="flex flex-wrap items-center gap-2">
         <BotaoMicrofone ocupado={pensando} aoEntender={setTexto} />
