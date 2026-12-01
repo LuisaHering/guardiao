@@ -12,6 +12,9 @@ const cabecalhos = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // Só no servidor local: admin.localhost, cuidadora.localhost etc. guardam cada um o seu
+  // login, para testar vários papéis lado a lado sem sair de uma conta para entrar em outra.
+  allowedDevOrigins: ["*.localhost"],
   async headers() {
     return [{ source: "/:path*", headers: cabecalhos }];
   },
