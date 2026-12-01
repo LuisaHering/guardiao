@@ -1,0 +1,35 @@
+# Roda a cada envio para o GitHub: testes, lint e build. Se algo quebrar, o GitHub mostra
+# um X vermelho no commit e manda e-mail para quem enviou.
+#
+# As chaves abaixo são falsas de propósito: o build só precisa que elas existam. As chaves
+# de verdade ficam só na Vercel e no .env.local, nunca aqui.
+
+name: Verificação
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  verificar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      NEXT_PUBLIC_SUPABASE_URL: https://exemplo.supabase.co
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: chave-falsa-para-o-build
+      NEXT_PUBLIC_IA_PROVEDOR: google
+      NEXT_TELEMETRY_DISABLED: 1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Testes
+        run: npm test
+      - name: Lint
+        run: npm run lint
+      - name: Build (inclui a checagem de tipos)
+        run: npm run build
