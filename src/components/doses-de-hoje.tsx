@@ -45,6 +45,8 @@ export function DosesDeHoje({ idosoId, versao = 0, proprio = false }: { idosoId:
   const [nomes, setNomes] = useState<Record<string, string>>({});
   const [daFoto, setDaFoto] = useState<Set<string>>(new Set());
   const [carregando, setCarregando] = useState(true);
+  // sem carregar, a tela não pode dizer "nenhuma dose": quem cuida acharia que não há remédio
+  const [falhou, setFalhou] = useState(false);
   const [recarga, setRecarga] = useState(0);
   const [aberta, setAberta] = useState<string | null>(null);
   const [perguntandoMotivo, setPerguntandoMotivo] = useState<string | null>(null);
@@ -58,7 +60,7 @@ export function DosesDeHoje({ idosoId, versao = 0, proprio = false }: { idosoId:
   useEffect(() => {
     let cancelado = false;
     (async () => {
-      const { data: ms } = await supabase
+      const { data: ms, error: erroRemedios } = await supabase
         .from("medicacao")
         .select(COLUNAS_REMEDIO)
         .eq("idoso_id", idosoId)
@@ -66,14 +68,21 @@ export function DosesDeHoje({ idosoId, versao = 0, proprio = false }: { idosoId:
         .is("deleted_at", null)
         .order("nome");
       const lista = (ms ?? []) as unknown as Remedio[];
-      const { data: rs } = lista.length
+      const { data: rs, error: erroDoses } = lista.length
         ? await supabase
             .from("registro_medicacao")
             .select(COLUNAS_DOSE)
             .in("medicacao_id", lista.map((m) => m.id))
             .eq("data", hoje)
             .is("deleted_at", null)
-        : { data: [] };
+        : { data: [], error: null };
+      if (erroRemedios || erroDoses) {
+        if (!cancelado) {
+          setFalhou(true);
+          setCarregando(false);
+        }
+        return;
+      }
       const regs = (rs ?? []) as unknown as RegistroDose[];
       const autores = [...new Set(regs.map((r) => r.registrado_por).filter(Boolean))] as string[];
       const { data: us } = autores.length
@@ -81,6 +90,7 @@ export function DosesDeHoje({ idosoId, versao = 0, proprio = false }: { idosoId:
         : { data: [] };
       const lidos = await remediosLidosSemRevisao(supabase, idosoId);
       if (cancelado) return;
+      setFalhou(false);
       setDaFoto(lidos);
       setRemedios(lista);
       setRegistros(regs);
@@ -187,6 +197,25 @@ export function DosesDeHoje({ idosoId, versao = 0, proprio = false }: { idosoId:
   }
 
   if (carregando) return <p className="text-sm text-subtle">Carregando os remédios de hoje...</p>;
+  if (falhou) {
+    return (
+      <Card className="flex flex-col gap-3 border-danger/50">
+        <p className="text-base font-medium text-danger" role="alert">
+          Não consegui carregar os remédios de hoje. Isso não quer dizer que não há remédio. Confira a internet.
+        </p>
+        <Button
+          variant="primary"
+          onClick={() => {
+            setCarregando(true);
+            setRecarga((r) => r + 1);
+          }}
+          className="h-12 text-base"
+        >
+          Tentar de novo
+        </Button>
+      </Card>
+    );
+  }
 
   const doses = dosesDoDia(remedios, registros, hoje);
   const pendentes = doses.filter((d) => !d.registro);

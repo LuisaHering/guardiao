@@ -41,6 +41,8 @@ type Dados = {
   diaContado: DiaContado;
   nomes: Record<string, string>;
   eu: string | null;
+  /** remédios ou tarefas não carregaram: a lista do dia está incompleta */
+  falhou: boolean;
 };
 
 const ATUALIZA_MS = 60_000;
@@ -167,7 +169,7 @@ export function HojeCuidadora({ primeiroNome }: { primeiroNome: string }) {
     if (!idosoId) return;
     let cancelado = false;
     (async () => {
-      const [{ data: ms }, { data: ts }, diaContado, { data: auth }] = await Promise.all([
+      const [{ data: ms, error: erroRemedios }, { data: ts, error: erroTarefas }, diaContado, { data: auth }] = await Promise.all([
         supabase.from("medicacao").select(COLUNAS_REMEDIO).eq("idoso_id", idosoId).eq("ativo", true).is("deleted_at", null),
         supabase.from("tarefa").select(COLUNAS_TAREFA).eq("idoso_id", idosoId).is("deleted_at", null),
         diaContadoEm(supabase, idosoId, hoje),
@@ -190,13 +192,13 @@ export function HojeCuidadora({ primeiroNome }: { primeiroNome: string }) {
         .in("status", ["falta_marcar", "marcada"]);
       const remedios = (ms ?? []) as unknown as Remedio[];
       const tarefas = (ts ?? []) as unknown as Tarefa[];
-      const [{ data: ds }, { data: rs }] = await Promise.all([
+      const [{ data: ds, error: erroDoses }, { data: rs, error: erroRespostas }] = await Promise.all([
         remedios.length
           ? supabase.from("registro_medicacao").select(COLUNAS_DOSE).in("medicacao_id", remedios.map((m) => m.id)).eq("data", hoje).is("deleted_at", null)
-          : Promise.resolve({ data: [] }),
+          : Promise.resolve({ data: [], error: null }),
         tarefas.length
           ? supabase.from("tarefa_registro").select(COLUNAS_REGISTRO_TAREFA).in("tarefa_id", tarefas.map((t) => t.id)).is("deleted_at", null).order("data", { ascending: false }).limit(500)
-          : Promise.resolve({ data: [] }),
+          : Promise.resolve({ data: [], error: null }),
       ]);
       const respostas = (rs ?? []) as unknown as RegistroTarefa[];
 
@@ -214,6 +216,7 @@ export function HojeCuidadora({ primeiroNome }: { primeiroNome: string }) {
         diaContado,
         nomes: Object.fromEntries((us ?? []).map((u) => [u.id as string, ((u.nome as string) ?? "").split(" ")[0]])),
         eu: auth.user?.id ?? null,
+        falhou: !!(erroRemedios || erroTarefas || erroDoses || erroRespostas),
       });
     })();
     return () => {
@@ -426,7 +429,17 @@ export function HojeCuidadora({ primeiroNome }: { primeiroNome: string }) {
           <div className="h-full rounded-full bg-success transition-all duration-300" style={{ width: `${(prontos.length / itens.length) * 100}%` }} />
         </div>
 
-        {pendentes.length === 0 && (
+        {dados.falhou && (
+          <div className="flex flex-col gap-3 rounded-2xl border-2 border-danger/60 bg-danger/10 px-4 py-4" role="alert">
+            <p className="text-lg font-medium text-danger">
+              Não consegui carregar tudo de hoje. Pode haver remédio ou tarefa que não apareceu. Confira a internet.
+            </p>
+            <Button variant="primary" onClick={() => setRecarga((r) => r + 1)} className="h-12 text-base">
+              Tentar de novo
+            </Button>
+          </div>
+        )}
+        {pendentes.length === 0 && !dados.falhou && (
           <p className="rounded-2xl bg-success/10 px-4 py-4 text-center text-lg font-medium text-success">✓ Tudo de hoje está feito</p>
         )}
         {pendentes.map((i) => (
