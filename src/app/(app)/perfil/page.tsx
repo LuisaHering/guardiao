@@ -1,11 +1,16 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { useRole } from "@/lib/role-context";
 import { Button, Card, Field, Input } from "@/components/ui";
 import { ConsentimentoCard } from "@/components/consentimento-card";
+import { roleLabels, type Role } from "@/lib/roles";
+
+/** Para quem entra sem estar ligado a ninguém: convites pendentes e acesso removido. */
+type SituacaoDaConta = { convites: { token: string; nome: string; papel: string }[]; removido: boolean };
 
 type Idoso = {
   id: string;
@@ -46,6 +51,11 @@ export default function PerfilPage() {
   const [carregando, setCarregando] = useState(true);
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
+  // sem carregar, a tela não pode dizer "nenhuma alergia" nem oferecer criar outro perfil
+  const [falhou, setFalhou] = useState(false);
+  const [conta, setConta] = useState<SituacaoDaConta | null>(null);
+  const [criarMesmoAssim, setCriarMesmoAssim] = useState(false);
+  const titular = membership?.role === "idoso";
 
   const [idoso, setIdoso] = useState<Idoso | null>(null);
   const [form, setForm] = useState({ ...vazio });
@@ -59,10 +69,11 @@ export default function PerfilPage() {
 
   const carregar = useCallback(async () => {
     setCarregando(true);
+    setFalhou(false);
     const {
       data: { user },
     } = await supabase.auth.getUser();
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from("vinculo")
       .select("idoso(*)")
       .eq("usuario_id", user?.id ?? "")
@@ -70,6 +81,11 @@ export default function PerfilPage() {
       .order("created_at")
       .limit(1)
       .maybeSingle();
+    if (error) {
+      setFalhou(true);
+      setCarregando(false);
+      return;
+    }
     const i = (data?.idoso ?? null) as Idoso | null;
     setIdoso(i);
     if (i) {
@@ -86,9 +102,17 @@ export default function PerfilPage() {
         supabase.from("condicao").select("*").eq("idoso_id", i.id).is("deleted_at", null),
         supabase.from("alergia").select("*").eq("idoso_id", i.id).is("deleted_at", null),
       ]);
+      if (cts.error || cds.error || algs.error) {
+        setFalhou(true);
+        setCarregando(false);
+        return;
+      }
       setContatos((cts.data ?? []) as Contato[]);
       setCondicoes((cds.data ?? []) as Condicao[]);
       setAlergias((algs.data ?? []) as Alergia[]);
+    } else {
+      const { data: sit } = await supabase.rpc("situacao_da_conta");
+      setConta((sit as SituacaoDaConta | null) ?? { convites: [], removido: false });
     }
     setCarregando(false);
   }, [supabase]);
@@ -180,15 +204,63 @@ export default function PerfilPage() {
     return <p className="text-sm text-subtle">Carregando...</p>;
   }
 
+  if (falhou) {
+    return (
+      <div className="mx-auto flex max-w-2xl flex-col gap-3">
+        <p className="text-base font-medium text-danger" role="alert">
+          Não consegui carregar o perfil. Isso não quer dizer que não há alergias ou contatos. Confira a internet.
+        </p>
+        <Button variant="primary" onClick={carregar} className="w-fit">
+          Tentar de novo
+        </Button>
+      </div>
+    );
+  }
+
+  // Sem vínculo, mas com convite esperando ou com o acesso removido: criar outra pessoa
+  // cuidada não é o caminho provável, e fica como segunda opção.
+  if (!idoso && conta && (conta.convites.length > 0 || conta.removido) && !criarMesmoAssim) {
+    return (
+      <div className="mx-auto flex max-w-2xl flex-col gap-4">
+        <h1 className="text-2xl font-semibold text-ink">{conta.convites.length ? "Você tem um convite" : "Seu acesso foi removido"}</h1>
+        {conta.convites.map((c) => (
+          <Card key={c.token} className="flex flex-col gap-3">
+            <p className="text-base text-ink">
+              {c.papel === "idoso" ? "Convite para o seu espaço no Guardião" : `Convite para cuidar de ${c.nome}`}, como{" "}
+              <span className="font-medium">{roleLabels[c.papel as Role] ?? c.papel}</span>.
+            </p>
+            <Link
+              href={`/convite/${c.token}`}
+              className="inline-flex h-11 w-fit items-center rounded-lg bg-primary px-5 text-base font-medium text-white hover:opacity-90"
+            >
+              Abrir o convite
+            </Link>
+          </Card>
+        ))}
+        {conta.removido && (
+          <p className="text-base text-subtle">
+            {conta.convites.length ? "O seu acesso anterior foi removido por quem administra. " : "Quem administra removeu o seu acesso. "}
+            Se foi engano, fale com essa pessoa: ela pode enviar um convite novo.
+          </p>
+        )}
+        <button type="button" onClick={() => setCriarMesmoAssim(true)} className="min-h-11 w-fit text-sm text-subtle underline underline-offset-4">
+          Cadastrar outra pessoa cuidada
+        </button>
+      </div>
+    );
+  }
+
   return (
     <div className="mx-auto flex max-w-2xl flex-col gap-6">
       <div>
         <h1 className="text-2xl font-semibold text-ink">
-          {idoso ? "Perfil do idoso" : "Criar perfil do idoso"}
+          {idoso ? (titular ? "Meu perfil" : "Perfil do idoso") : "Criar perfil do idoso"}
         </h1>
         <p className="text-sm text-subtle">
           {idoso
-            ? "Dados básicos, condições e contatos de emergência."
+            ? titular
+              ? "Os seus dados, as suas condições e quem chamar numa emergência."
+              : "Dados básicos, condições e contatos de emergência."
             : "Cadastre a pessoa que será cuidada. Você fica na administração do perfil."}
         </p>
       </div>
