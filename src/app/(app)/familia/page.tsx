@@ -10,7 +10,7 @@ export default function PedidosFamiliaPage() {
   return (
     <div className="mx-auto flex max-w-md flex-col gap-4">
       <h1 className="text-2xl font-semibold text-ink">
-        {membership.role === "familiar" ? "Pedidos da família" : "Pedidos para os familiares"}
+        {membership.role === "familiar" ? "Pedidos da família" : membership.role === "idoso" ? "Falar com a família" : "Pedidos para os familiares"}
       </h1>
       <PedidosFamilia idosoId={membership.idosoId} />
     </div>

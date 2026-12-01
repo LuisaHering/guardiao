@@ -362,10 +362,11 @@ function DocumentosFamilia() {
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-6">
       <div>
-        <h1 className="text-2xl font-semibold text-ink">Documentos</h1>
+        <h1 className="text-2xl font-semibold text-ink">{membership.role === "idoso" ? "Meus documentos" : "Documentos"}</h1>
         <p className="text-sm text-subtle">
-          Os documentos de {membership.idosoNome} num só lugar: certidões, carteirinha do plano, RG e o que mais
-          fizer falta. {admin ? "Só você, como administrador, envia e organiza." : "Quem administra envia e organiza; aqui você consulta."}
+          {membership.role === "idoso" ? "Os seus documentos" : `Os documentos de ${membership.idosoNome}`} num só lugar: certidões,
+          carteirinha do plano, RG e o que mais fizer falta.{" "}
+          {admin ? "Só você, como administrador, envia e organiza." : "Quem administra envia e organiza; aqui você consulta."}
         </p>
       </div>
 

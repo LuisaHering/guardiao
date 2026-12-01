@@ -257,13 +257,25 @@ export default function IdentidadePage() {
   return (
     <div className="mx-auto flex max-w-2xl flex-col gap-6">
       <div>
-        <h1 className="text-2xl font-semibold text-ink">Quem é {membership.idosoNome}</h1>
-        <p className="text-sm text-subtle">
-          Preferências, rotinas, o que agrada e o que incomoda, e a história de vida. Quem
-          cuida lê isto para tratar a pessoa do jeito que ela quer ser tratada. Qualquer um
-          que cuida pode complementar; corrigir ou remover é com quem escreveu ou com o
-          administrador.
-        </p>
+        {membership.role === "idoso" ? (
+          <>
+            <h1 className="text-2xl font-semibold text-ink">Minhas preferências</h1>
+            <p className="text-sm text-subtle">
+              Do que você gosta, o que incomoda, a sua rotina e as suas histórias. Quem cuida de você lê
+              isto para cuidar do seu jeito. Você pode acrescentar e corrigir o que escreveu.
+            </p>
+          </>
+        ) : (
+          <>
+            <h1 className="text-2xl font-semibold text-ink">Quem é {membership.idosoNome}</h1>
+            <p className="text-sm text-subtle">
+              Preferências, rotinas, o que agrada e o que incomoda, e a história de vida. Quem
+              cuida lê isto para tratar a pessoa do jeito que ela quer ser tratada. Qualquer um
+              que cuida pode complementar; corrigir ou remover é com quem escreveu ou com o
+              administrador.
+            </p>
+          </>
+        )}
       </div>
 
       <CompletudePerfil />
