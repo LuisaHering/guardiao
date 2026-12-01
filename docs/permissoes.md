@@ -525,8 +525,9 @@ quadro "Próximo exame ou consulta"; fica em vermelho depois de **uma semana**, 
 administrador é avisado; na véspera, há lembrete. Quem anotou e o administrador apagam, em qualquer
 situação. Tudo por funções do banco, testadas em `20261129110000_consulta_para_marcar.sql`.
 
-**Limite:** os lembretes são gerados quando alguém abre o aplicativo, sem notificação com o celular
-fechado. O aplicativo não marca a consulta com o consultório.
+**Limite:** os lembretes são criados pelo banco de hora em hora (veja "Avisos agendados") e
+ficam no aplicativo, sem notificação com o celular fechado. O aplicativo não marca a consulta com o
+consultório.
 
 **A tela Consultas da família** mostra no alto **a próxima**, com o passo que falta ("Já marquei",
 "Dizer o dia" ou "Dizer se já foi"), e as outras que esperam em linhas menores. A ordem é a do
@@ -591,8 +592,8 @@ O preparo é só o que está escrito no papel. Sem isso, a tela pede para confir
 laboratório. As mudanças de situação são funções do banco (ninguém escreve direto na tabela),
 testadas nas migrações `20261125130000` a `20261125160000`.
 
-**Limite:** o aviso da véspera é gerado quando alguém abre o aplicativo naquele dia e não chega
-como notificação com o celular fechado.
+**Limite:** o aviso da véspera é criado pelo banco de hora em hora (veja "Avisos agendados"), mas
+não chega como notificação com o celular fechado.
 
 ### O exame só está pronto com os valores conferidos
 
@@ -665,10 +666,24 @@ Regras testadas nas migrações `20261125190000_pedidos_para_os_familiares.sql` 
 **Limite:** o aviso aparece quando a pessoa abre o aplicativo, sem notificação com o celular
 fechado. Um pedido não substitui uma ligação, e a tela de urgência lembra o 192.
 
+## Avisos agendados
+
+Os avisos que dependem do calendário (sem registro de remédio há dias, exame ou consulta sem marcar
+há uma semana, véspera de exame ou de consulta e exame fora da faixa) são criados **pelo próprio
+banco, de hora em hora** (pg_cron, tarefa `guardiao-avisos`), e também quando alguém abre o
+aplicativo. Antes, só nascia quando alguém abria o app, e o aviso da véspera se perdia se ninguém
+abrisse naquele dia (decisão de 01/12/2026).
+
+Cada regra mora numa função interna, que ninguém de fora executa; a função que o aplicativo chama
+só confere o vínculo e chama a interna. Testado em `20261201093000_avisos_agendados.sql`.
+
+**Limite:** o aviso fica pronto dentro do aplicativo; ninguém é avisado fora dele (não há e-mail
+nem notificação no celular).
+
 ## Limitações conhecidas
 
 - O interruptor de participação do idoso como contribuidor (`pode_contribuir` no
   vínculo) existe no modelo de dados, mas ainda não é aplicado nas políticas de escrita.
-- Conversas e mensagens são visíveis a qualquer membro do vínculo; não há conversa
-  privada.
+- As conversas que a própria pessoa cuidada começa são lidas só por ela e pelo administrador;
+  as demais conversas são visíveis a qualquer membro do vínculo.
 - Não há limite de chamadas por pessoa nas rotas de IA, além do limite do provedor.
