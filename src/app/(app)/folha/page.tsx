@@ -8,6 +8,7 @@ import { Button, Card } from "@/components/ui";
 import { IACarregando } from "@/components/ia-carregando";
 import { AVISO_PLANO_GRATIS, NOME_PROVEDOR } from "@/lib/ai/nome-provedor";
 import type { ConteudoFolha } from "@/lib/folha-cuidado/pdf";
+import { carregarFatos, type FatosDaFolha } from "@/lib/folha-cuidado/fatos";
 
 function quando(iso: string) {
   return new Date(iso).toLocaleString("pt-BR", {
@@ -30,18 +31,21 @@ export default function FolhaPage() {
   const [gerando, setGerando] = useState(false);
   const [baixando, setBaixando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
+  // a saúde é sempre a de agora; a folha guardada só traz as preferências
+  const [fatos, setFatos] = useState<FatosDaFolha | null>(null);
+  const [fatosFalharam, setFatosFalharam] = useState(false);
 
   const carregar = useCallback(async () => {
     if (!idosoId) {
       setCarregando(false);
       return;
     }
-    const { data } = await supabase
-      .from("folha_cuidado")
-      .select("conteudo, gerado_em")
-      .eq("idoso_id", idosoId)
-      .order("gerado_em", { ascending: false })
-      .limit(1);
+    const [{ data }, deAgora] = await Promise.all([
+      supabase.from("folha_cuidado").select("conteudo, gerado_em").eq("idoso_id", idosoId).order("gerado_em", { ascending: false }).limit(1),
+      carregarFatos(supabase, idosoId),
+    ]);
+    setFatos(deAgora);
+    setFatosFalharam(!deAgora);
     const ultima = data?.[0];
     if (ultima?.conteudo) {
       try {
@@ -74,8 +78,11 @@ export default function FolhaPage() {
       } else {
         setSuficiente(json.suficiente);
         if (json.suficiente) {
-          setFolha(json.folha as ConteudoFolha);
+          const nova = json.folha as ConteudoFolha;
+          setFolha(nova);
           setGeradoEm(json.geradoEm as string);
+          setFatos(nova.fatos);
+          setFatosFalharam(false);
         }
       }
     } catch {
@@ -136,7 +143,7 @@ export default function FolhaPage() {
           {gerando ? "Montando a folha..." : folha ? "Gerar de novo" : "Gerar folha"}
         </Button>
         {folha && (
-          <Button onClick={baixar} disabled={baixando}>
+          <Button onClick={baixar} disabled={baixando || fatosFalharam}>
             {baixando ? "Preparando o PDF..." : "Baixar PDF"}
           </Button>
         )}
@@ -170,8 +177,8 @@ export default function FolhaPage() {
       {folha && (
         <div className="flex flex-col gap-4">
           <p className="text-xs text-subtle">
-            Gerada em {geradoEm ? quando(geradoEm) : ""}. Revise antes de usar: a IA organiza,
-            mas só vale o que foi registrado.
+            Preferências organizadas em {geradoEm ? quando(geradoEm) : ""}. Revise antes de usar: a IA
+            organiza, mas só vale o que foi registrado. A parte de saúde é sempre a do cadastro de agora.
           </p>
 
           <Card className="border-primary/40 bg-primary-soft">
@@ -187,32 +194,42 @@ export default function FolhaPage() {
             <h2 className="text-xs font-semibold uppercase tracking-wide text-warn">
               Atenção: saúde (do cadastro)
             </h2>
-            <p className="text-sm text-ink">
-              <span className="font-medium">Alergias:</span>{" "}
-              {folha.fatos.alergias.length
-                ? folha.fatos.alergias
-                    .map(
-                      (a) =>
-                        `${a.substancia}${a.reacao ? ` (${a.reacao})` : ""}${a.gravidade ? `, gravidade ${a.gravidade}` : ""}`,
-                    )
-                    .join("; ")
-                : "nenhuma registrada"}
-            </p>
-            <p className="text-sm text-ink">
-              <span className="font-medium">Condições:</span>{" "}
-              {folha.fatos.condicoes.length ? folha.fatos.condicoes.join("; ") : "nenhuma registrada"}
-            </p>
-            <p className="text-sm text-ink">
-              <span className="font-medium">Medicação em uso:</span>{" "}
-              {folha.fatos.medicacoes.length
-                ? folha.fatos.medicacoes
-                    .map(
-                      (m) =>
-                        `${m.nome}${m.dosagem ? ` ${m.dosagem}` : ""}${m.instrucoes ? ` (${m.instrucoes})` : ""}`,
-                    )
-                    .join("; ")
-                : "nenhuma registrada"}
-            </p>
+            {fatosFalharam && (
+              <p className="text-sm font-medium text-danger" role="alert">
+                Não consegui carregar alergias e remédios. Isso não quer dizer que não há. Confira a internet e abra
+                a folha de novo.
+              </p>
+            )}
+            {fatos && (
+              <>
+                <p className="text-sm text-ink">
+                  <span className="font-medium">Alergias:</span>{" "}
+                  {fatos.alergias.length
+                    ? fatos.alergias
+                        .map(
+                          (a) =>
+                            `${a.substancia}${a.reacao ? ` (${a.reacao})` : ""}${a.gravidade ? `, gravidade ${a.gravidade}` : ""}`,
+                        )
+                        .join("; ")
+                    : "nenhuma registrada"}
+                </p>
+                <p className="text-sm text-ink">
+                  <span className="font-medium">Condições:</span>{" "}
+                  {fatos.condicoes.length ? fatos.condicoes.join("; ") : "nenhuma registrada"}
+                </p>
+                <p className="text-sm text-ink">
+                  <span className="font-medium">Medicação em uso:</span>{" "}
+                  {fatos.medicacoes.length
+                    ? fatos.medicacoes
+                        .map(
+                          (m) =>
+                            `${m.nome}${m.dosagem ? ` ${m.dosagem}` : ""}${m.instrucoes ? ` (${m.instrucoes})` : ""}`,
+                        )
+                        .join("; ")
+                    : "nenhuma registrada"}
+                </p>
+              </>
+            )}
           </Card>
 
           {folha.ia.secoes
@@ -228,11 +245,11 @@ export default function FolhaPage() {
               </Card>
             ))}
 
-          {folha.fatos.contatos.length > 0 && (
+          {!!fatos?.contatos.length && (
             <Card className="flex flex-col gap-2">
               <h2 className="text-xs font-semibold uppercase tracking-wide text-subtle">Quem chamar</h2>
               <ul className="list-disc pl-5 text-sm text-ink">
-                {folha.fatos.contatos.map((c, k) => (
+                {fatos.contatos.map((c, k) => (
                   <li key={k}>
                     {c.nome}
                     {c.relacao ? ` (${c.relacao})` : ""}

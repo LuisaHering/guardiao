@@ -3,8 +3,7 @@ import { exigirMembro, respostaErro } from "@/lib/ai/acesso";
 import { REGRAS_BASE } from "@/lib/ai/comum";
 import { extrair } from "@/lib/ai/ia";
 import { FolhaSchema } from "@/lib/ai/schemas";
-import { descreverAgenda } from "@/lib/medicacao";
-import { carregarFicha } from "@/lib/ficha-saude";
+import { carregarFatos } from "@/lib/folha-cuidado/fatos";
 import type { ConteudoFolha } from "@/lib/folha-cuidado/pdf";
 
 // A IA pode levar quase um minuto; sem isso a Vercel corta a funcao em 10 s.
@@ -31,8 +30,7 @@ export async function POST(req: NextRequest) {
       { data: ficha },
       { data: prefs },
       { data: mems },
-      saude,
-      { data: contatos },
+      fatos,
     ] = await Promise.all([
       supabase.from("idoso").select("nome, como_chamar").eq("id", id).single(),
       supabase
@@ -47,12 +45,11 @@ export async function POST(req: NextRequest) {
         .eq("idoso_id", id)
         .eq("confirmado", true)
         .is("deleted_at", null),
-      carregarFicha(supabase, id),
-      supabase.from("contato_emergencia").select("nome, telefone, relacao").eq("idoso_id", id).is("deleted_at", null),
+      carregarFatos(supabase, id),
     ]);
 
     // sem a ficha completa não se imprime: "nenhuma alergia" por falha seria perigoso
-    if (saude.falhou) {
+    if (!fatos) {
       return Response.json({ erro: "Não consegui carregar os dados de saúde. Tente de novo." }, { status: 500 });
     }
 
@@ -99,17 +96,9 @@ Voce monta uma folha PRATICA de cuidado para quem cuida de uma pessoa idosa (cui
       nome: ficha?.nome ?? idoso.nome,
       comoChamar: ficha?.como_chamar ?? null,
       ia,
-      // Fatos de seguranca: do banco, sem passar pela IA.
-      fatos: {
-        alergias: saude.alergias,
-        condicoes: saude.condicoes.map((c) => c.nome),
-        medicacoes: saude.remedios.map((m) => ({
-          nome: m.nome,
-          dosagem: m.dosagem,
-          instrucoes: [descreverAgenda(m), m.instrucoes].filter(Boolean).join(" · "),
-        })),
-        contatos: (contatos ?? []) as ConteudoFolha["fatos"]["contatos"],
-      },
+      // Fatos de seguranca: do banco, sem passar pela IA. Ficam guardados, mas a tela e o
+      // PDF sempre leem os de agora (lib/folha-cuidado/fatos).
+      fatos,
       fontes: [...new Set(autorIds.map((a) => nomePorId.get(a)).filter(Boolean))] as string[],
     };
 
