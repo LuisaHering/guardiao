@@ -118,7 +118,12 @@ export async function POST(req: NextRequest) {
       p_pdf_url: caminho,
       p_substitui: anterior?.id ?? null,
     });
-    if (erroRpc) throw new ErroIA(erroRpc.message, 409);
+    if (erroRpc) {
+      // sem o registro, o PDF não vale: sai do armazenamento (o banco só deixa apagar se nenhuma diretiva o usa)
+      const { error: erroLimpeza } = await supabase.storage.from("diretivas").remove([caminho]);
+      if (erroLimpeza) console.error("[diretivas] PDF órfão ficou no armazenamento:", caminho, erroLimpeza.message);
+      throw new ErroIA(erroRpc.message, 409);
+    }
 
     return Response.json({ id });
   } catch (e) {
