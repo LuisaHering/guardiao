@@ -37,7 +37,7 @@ export function AlertasNoPainel({ idosoId }: { idosoId: string }) {
       const { data: auth } = await supabase.auth.getUser();
       const { data } = await supabase
         .from("alerta_destinatario")
-        .select("id, texto, alerta:alerta_id(idoso_id, titulo, severidade, gerado_em, tipo, referencia_tipo)")
+        .select("id, texto, alerta:alerta_id(idoso_id, titulo, severidade, gerado_em, tipo, referencia_tipo, referencia_id)")
         .eq("usuario_id", auth.user?.id ?? "")
         .is("lido_em", null)
         .limit(100);
@@ -45,7 +45,7 @@ export function AlertasNoPainel({ idosoId }: { idosoId: string }) {
       type Linha = {
         id: string;
         texto: string | null;
-        alerta: { idoso_id: string; titulo: string | null; severidade: string | null; gerado_em: string; tipo: string | null; referencia_tipo: string | null } | null;
+        alerta: { idoso_id: string; titulo: string | null; severidade: string | null; gerado_em: string; tipo: string | null; referencia_tipo: string | null; referencia_id: string | null } | null;
       };
       setAlertas(
         ((data ?? []) as unknown as Linha[])
@@ -58,6 +58,7 @@ export function AlertasNoPainel({ idosoId }: { idosoId: string }) {
             geradoEm: a.alerta!.gerado_em,
             tipo: a.alerta!.tipo,
             referencia_tipo: a.alerta!.referencia_tipo,
+            referencia_id: a.alerta!.referencia_id,
           }))
           // urgentes primeiro, depois os mais novos
           .sort(

@@ -19,6 +19,7 @@ type Linha = {
     natureza: "operacional" | "clinico" | null;
     gerado_em: string;
     referencia_tipo: string | null;
+    referencia_id: string | null;
   } | null;
 };
 
@@ -57,7 +58,7 @@ export default function AlertasPage() {
     } = await supabase.auth.getUser();
     if (!user) return;
 
-    // O silêncio de registro não tem agendador: é verificado quando alguém abre o app.
+    // O banco também cria estes avisos de hora em hora (avisos agendados); abrir a tela só adianta.
     await supabase.rpc("gerar_alertas_silencio", { p_idoso: idosoId });
     await supabase.rpc("gerar_alertas_exames", { p_idoso: idosoId });
     await supabase.rpc("gerar_alertas_consultas", { p_idoso: idosoId });
@@ -65,7 +66,7 @@ export default function AlertasPage() {
     const { data } = await supabase
       .from("alerta_destinatario")
       .select(
-        "id, texto, lido_em, alerta:alerta_id(id, titulo, tipo, severidade, natureza, gerado_em, referencia_tipo)",
+        "id, texto, lido_em, alerta:alerta_id(id, titulo, tipo, severidade, natureza, gerado_em, referencia_tipo, referencia_id)",
       )
       .eq("usuario_id", user.id)
       .limit(200);
@@ -112,10 +113,10 @@ export default function AlertasPage() {
   return (
     <div className="mx-auto flex max-w-2xl flex-col gap-6">
       <div>
-        <h1 className="text-2xl font-semibold text-ink">{membership.role === "cuidador" ? "Avisos" : "Alertas"}</h1>
+        <h1 className="text-2xl font-semibold text-ink">{membership.role === "familiar" ? "Alertas" : "Avisos"}</h1>
         <p className="text-sm text-subtle">
-          Avisos sobre {membership.idosoNome} que pedem a sua atenção. Cada pessoa
-          recebe o texto adequado ao seu papel, e marcar como lido vale só para você.
+          {membership.role === "idoso" ? "Avisos que pedem a sua atenção." : `Avisos sobre ${membership.idosoNome} que pedem a sua atenção.`}{" "}
+          Cada pessoa recebe o texto adequado ao seu papel, e marcar como lido vale só para você.
         </p>
       </div>
 

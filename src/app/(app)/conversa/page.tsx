@@ -105,7 +105,10 @@ function ConversaDaRede() {
   const fim = useRef<HTMLDivElement>(null);
   // a lista que o Guardião montou sozinho e espera o aceite (só administrador)
   const [pendenteId, setPendenteId] = useState<string | null>(null);
-  const revisar = useSearchParams().get("revisar");
+  const parametros = useSearchParams();
+  // "revisar": abre a conversa já na lista de registros; "abrir": só a conversa (aviso de urgência)
+  const revisar = parametros.get("revisar");
+  const abrirParam = parametros.get("abrir");
   const abriuRevisao = useRef(false);
   const cartaoDeRegistro = useRef<HTMLDivElement>(null);
 
@@ -164,12 +167,12 @@ function ConversaDaRede() {
     fim.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [mensagens, parcial]);
 
-  // quem chega pelo "Revisar" do painel ou pelo aviso já encontra a conversa e a lista
+  // quem chega pelo "Revisar" do painel ou por um aviso já encontra a conversa (e a lista)
   useEffect(() => {
-    if (!revisar || abriuRevisao.current || !membership?.admin || !idosoId || !meuId) return;
+    if (!(revisar || abrirParam) || abriuRevisao.current || !membership?.admin || !idosoId || !meuId) return;
     abriuRevisao.current = true;
     (async () => {
-      let alvo = revisar === "1" ? "" : revisar;
+      let alvo = abrirParam ?? (revisar === "1" ? "" : (revisar ?? ""));
       if (!alvo) {
         const { data } = await supabase.from("proposta_conversa").select("conversa_id").eq("idoso_id", idosoId).eq("status", "pendente").order("ate_mensagem").limit(1);
         alvo = (data?.[0]?.conversa_id as string | undefined) ?? "";
@@ -178,7 +181,7 @@ function ConversaDaRede() {
       const { data: c } = await supabase.from("conversa").select("id, iniciada_por, tipo, status, data_referencia, created_at").eq("id", alvo).maybeSingle();
       if (!c) return;
       await abrir(c as Conversa);
-      window.setTimeout(() => cartaoDeRegistro.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 300);
+      if (!abrirParam) window.setTimeout(() => cartaoDeRegistro.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 300);
     })();
   });
 

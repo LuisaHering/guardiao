@@ -49,7 +49,7 @@ export function SinoAlertas() {
   const idosoId = membership?.idosoId;
   const naoLidos = useNaoLidos();
 
-  // O silêncio de registro não tem agendador: é verificado quando alguém abre o app.
+  // O banco também cria estes avisos de hora em hora (avisos agendados); abrir o app só adianta.
   useEffect(() => {
     if (!idosoId) return;
     const cliente = createClient();
