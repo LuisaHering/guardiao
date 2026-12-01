@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import { hojeEmBrasilia, idadeEm } from "@/lib/data-br";
 
 type Alergia = { substancia: string; reacao: string | null; gravidade: string | null };
 type Medicacao = { nome: string; dosagem: string | null };
@@ -19,15 +20,7 @@ type Perfil = {
 
 type Estado = "carregando" | "ok" | "invalido";
 
-function idade(nasc: string | null) {
-  if (!nasc) return null;
-  const d = new Date(nasc);
-  const hoje = new Date();
-  let anos = hoje.getFullYear() - d.getFullYear();
-  const m = hoje.getMonth() - d.getMonth();
-  if (m < 0 || (m === 0 && hoje.getDate() < d.getDate())) anos--;
-  return anos;
-}
+const idade = (nasc: string | null) => idadeEm(nasc, hojeEmBrasilia());
 
 function Secao({
   titulo,

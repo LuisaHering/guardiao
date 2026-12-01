@@ -13,3 +13,18 @@ export function diaBR(iso: string): string {
 export function dataBR(iso: string): string {
   return diaBR(iso).split("-").reverse().join("/");
 }
+
+/**
+ * Anos completos em `hoje` (aaaa-mm-dd, o dia de Brasília). Conta pelo texto: lida como
+ * horário, uma data de nascimento volta um dia no Brasil e a idade erra na véspera.
+ */
+export function idadeEm(nascimento: string | null, hoje: string): number | null {
+  if (!nascimento) return null;
+  const [a, m, d] = nascimento.slice(0, 10).split("-").map(Number);
+  const [ha, hm, hd] = hoje.split("-").map(Number);
+  if (!a || !m || !d) return null;
+  return ha - a - (hm < m || (hm === m && hd < d) ? 1 : 0);
+}
+
+/** O dia de hoje em Brasília (aaaa-mm-dd). */
+export const hojeEmBrasilia = (agora: Date = new Date()) => diaEmBrasilia.format(agora);

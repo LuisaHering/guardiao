@@ -21,3 +21,12 @@ test("data sem horário fica como está", () => {
 test("dataBR escreve do jeito que se lê", () => {
   assert.equal(dataBR("2026-11-24T00:06:00+00:00"), "23/11/2026");
 });
+
+test("idade conta pelo dia de Brasília, sem errar na véspera do aniversário", async () => {
+  const { idadeEm } = await import("../src/lib/data-br.ts");
+  assert.equal(idadeEm("1945-03-10", "2026-03-09"), 80);
+  assert.equal(idadeEm("1945-03-10", "2026-03-10"), 81);
+  assert.equal(idadeEm("1945-03-10", "2026-12-01"), 81);
+  assert.equal(idadeEm("1944-12-31", "2026-01-01"), 81);
+  assert.equal(idadeEm(null, "2026-12-01"), null);
+});

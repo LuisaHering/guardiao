@@ -8,6 +8,7 @@ import { Badge, Button, Card, Input } from "@/components/ui";
 import { DocumentosCuidadora } from "@/components/papeis";
 import { ApagarEnvio } from "@/components/apagar-envio";
 import { abrirArquivo, LIMITE_DOCUMENTO as LIMITE, nomeSeguro, rotuloEnvio, TIPOS_ACEITOS } from "@/lib/documentos";
+import { dataBR } from "@/lib/data-br";
 
 type Pasta = { id: string; pai_id: string | null; nome: string };
 
@@ -44,9 +45,8 @@ const SUGESTOES = ["Identificação", "Plano de saúde", "Benefícios e INSS", "
 
 type ItemAuto = { id: string; rotulo: string; detalhe: string; bucket: string; caminho: string };
 
-function dataBr(iso: string | null) {
-  return iso ? new Date(iso).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric" }) : "";
-}
+// a data da receita não tem horário: lida como horário, voltaria um dia no Brasil
+const dataBr = (iso: string | null) => (iso ? dataBR(iso) : "");
 
 function tamanhoLegivel(b: number | null) {
   if (!b) return "";

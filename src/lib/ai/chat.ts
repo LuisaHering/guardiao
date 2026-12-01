@@ -19,7 +19,7 @@ import {
 import { MODELO as MODELO_CLAUDE } from "@/lib/ai/claude";
 import { provedorAtual } from "@/lib/ai/ia";
 import { FILTRO_RELATO } from "@/lib/diario";
-import { dataBR, diaBR } from "@/lib/data-br";
+import { dataBR, diaBR, idadeEm } from "@/lib/data-br";
 import { carregarFicha, textoDaAlergia } from "@/lib/ficha-saude";
 
 // Chat pede resposta imediata: modelo leve e pouco "raciocinio". Medido com esta conta,
@@ -44,15 +44,6 @@ export type ContextoChat = {
   /** como se referir a pessoa; null quando o cadastro nao diz */
   tratamento: "ele" | "ela" | null;
 };
-
-function idadeDe(nasc: string | null): number | null {
-  if (!nasc) return null;
-  const n = new Date(nasc);
-  const h = new Date();
-  let a = h.getFullYear() - n.getFullYear();
-  if (h.getMonth() < n.getMonth() || (h.getMonth() === n.getMonth() && h.getDate() < n.getDate())) a -= 1;
-  return a;
-}
 
 const corta = (s: string | null | undefined, n = 280) =>
   !s ? "" : s.length > n ? `${s.slice(0, n)}...` : s;
@@ -193,7 +184,7 @@ export async function montarContexto(
     : { data: [] as { conversa_id: string; conteudo: string; created_at: string }[] };
 
   const tratamento = ficha?.tratamento === "ele" || ficha?.tratamento === "ela" ? (ficha.tratamento as "ele" | "ela") : null;
-  const idade = idadeDe((ficha?.data_nascimento as string) ?? null);
+  const idade = idadeEm((ficha?.data_nascimento as string) ?? null, hoje);
 
   const linhas: string[] = [];
   linhas.push(
