@@ -179,6 +179,7 @@ export default function Visao360Page() {
         registros_medicacao: ["registro de medicação", "registros de medicação"],
         consultas: ["consulta", "consultas"],
         exames: ["exame", "exames"],
+        laudos: ["laudo", "laudos"],
         humor: ["registro de humor", "registros de humor"],
       })
         .filter(([k]) => (visao.base?.[k] ?? 0) > 0)

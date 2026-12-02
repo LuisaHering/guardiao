@@ -89,7 +89,7 @@ async function carregar(idosoId: string, clinico: boolean): Promise<Dados> {
       supabase.from("medicacao").select(COLUNAS_REMEDIO).eq("idoso_id", idosoId).is("deleted_at", null).order("nome"),
       supabase.from("tarefa").select("id, titulo").eq("idoso_id", idosoId),
       supabase.from("consulta").select("id, created_at, autor_id, medico, especialidade").eq("idoso_id", idosoId).is("deleted_at", null).gte("created_at", desde),
-      supabase.from("exame").select("id, created_at, autor_id, tipo").eq("idoso_id", idosoId).is("deleted_at", null).gte("created_at", desde),
+      supabase.from("exame").select("id, created_at, autor_id, tipo, laudo").eq("idoso_id", idosoId).is("deleted_at", null).gte("created_at", desde),
       supabase
         .from("pedido_exame")
         .select("id, created_at, criado_por, exames, status, dia, avulso")

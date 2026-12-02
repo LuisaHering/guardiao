@@ -9,6 +9,7 @@ import { createClient } from "@/lib/supabase/client";
 import { useRole } from "@/lib/role-context";
 import { Button } from "@/components/ui";
 import { ApagarEnvio } from "@/components/apagar-envio";
+import { EditorDoLaudo, TextoDoLaudo } from "@/components/resumo-laudo";
 import { Acao, AcaoLink, BarraDeAcoes, CELULA, Icone, LINHA_INTEIRA, segmento } from "@/components/barra-de-acoes";
 import { abrirArquivo } from "@/lib/documentos";
 import { EVENTO_PEDIDOS } from "@/lib/pedidos-exame";
@@ -24,6 +25,12 @@ type Exame = {
   laboratorio: string | null;
   data: string | null;
   arquivo_url: string | null;
+  /** resumo de um laudo escrito, sem valores (components/resumo-laudo) */
+  laudo: boolean;
+  achados: string[];
+  conclusao: string | null;
+  confirmado_por: string | null;
+  confirmado_em: string | null;
   exame_resultado: {
     valor: number | null;
     unidade: string | null;
@@ -34,7 +41,7 @@ type Exame = {
 };
 
 const COLUNAS =
-  "id, tipo, laboratorio, data, arquivo_url, exame_resultado(valor, unidade, ref_min, ref_max, analito:analito_id(nome_canonico))";
+  "id, tipo, laboratorio, data, arquivo_url, laudo, achados, conclusao, confirmado_por, confirmado_em, exame_resultado(valor, unidade, ref_min, ref_max, analito:analito_id(nome_canonico))";
 
 const alvoDe = (r: Exame["exame_resultado"][number]) => ({ valor: Number(r.valor), refMin: r.ref_min, refMax: r.ref_max });
 
@@ -43,13 +50,16 @@ const estaFora = (r: Exame["exame_resultado"][number]) => {
   return r.valor !== null && (p === "acima" || p === "abaixo");
 };
 
-/** "2 fora da faixa", "tudo na faixa", ou nada quando o laudo não traz faixa. */
-function selo(e: Exame): { texto: string; fora: boolean } | null {
+/** "2 fora da faixa", "tudo na faixa", "laudo", ou nada quando o laudo não traz faixa. */
+function selo(e: Exame): { texto: string; tom: "fora" | "ok" | "laudo" } | null {
+  if (e.laudo) return { texto: "laudo", tom: "laudo" };
   const comFaixa = e.exame_resultado.filter((r) => r.valor !== null && (r.ref_min !== null || r.ref_max !== null));
   const fora = comFaixa.filter(estaFora).length;
-  if (fora) return { texto: `${fora} fora da faixa`, fora: true };
-  return comFaixa.length ? { texto: "tudo na faixa", fora: false } : null;
+  if (fora) return { texto: `${fora} fora da faixa`, tom: "fora" };
+  return comFaixa.length ? { texto: "tudo na faixa", tom: "ok" } : null;
 }
+
+const COR_DO_SELO = { fora: "bg-warn/15 text-warn", ok: "bg-success/15 text-success", laudo: "bg-panel text-subtle" };
 
 function ListaDeValores({ valores }: { valores: Exame["exame_resultado"] }) {
   return (
@@ -107,9 +117,10 @@ export function ResultadosExame({ idosoId }: { idosoId: string }) {
   const admin = !!membership?.admin;
   const daFamilia = admin || membership?.role === "familiar";
   const [exames, setExames] = useState<Exame[] | null>(null);
-  // arquivo dos valores -> o envio de onde vieram
-  const [envios, setEnvios] = useState<Record<string, string>>({});
+  // arquivo dos valores (ou do laudo resumido) -> o envio e o pedido de onde vieram
+  const [envios, setEnvios] = useState<Record<string, { documento: string; pedido: string }>>({});
   const [aberto, setAberto] = useState<string | null>(null);
+  const [corrigindoLaudo, setCorrigindoLaudo] = useState<string | null>(null);
   const [tudo, setTudo] = useState(false);
   const [versao, setVersao] = useState(0);
   const [erro, setErro] = useState<string | null>(null);
@@ -131,7 +142,7 @@ export function ResultadosExame({ idosoId }: { idosoId: string }) {
         supabase.from("exame").select(COLUNAS).eq("idoso_id", idosoId).is("deleted_at", null).order("data", { ascending: false }).limit(60),
         supabase
           .from("pedido_exame")
-          .select("exame_arquivo, resultado_documento_id")
+          .select("id, exame_arquivo, resultado_documento_id")
           .eq("idoso_id", idosoId)
           .eq("status", "concluido")
           .not("exame_arquivo", "is", null)
@@ -139,7 +150,11 @@ export function ResultadosExame({ idosoId }: { idosoId: string }) {
       ]);
       if (cancelado) return;
       setErro(error ? "Não consegui carregar os resultados." : null);
-      setEnvios(Object.fromEntries((ps ?? []).map((p) => [p.exame_arquivo as string, p.resultado_documento_id as string])));
+      setEnvios(
+        Object.fromEntries(
+          (ps ?? []).map((p) => [p.exame_arquivo as string, { documento: p.resultado_documento_id as string, pedido: p.id as string }]),
+        ),
+      );
       setExames((data ?? []) as unknown as Exame[]);
     })();
     return () => {
@@ -152,7 +167,7 @@ export function ResultadosExame({ idosoId }: { idosoId: string }) {
   return (
     <section className="flex flex-col" aria-label="Resultados">
       <h2 className="pb-2 pt-2 text-lg font-semibold text-ink">Resultados</h2>
-      {!!exames?.length && (
+      {!!exames?.some((e) => !e.laudo) && (
         <Link href="/tendencias" className="mb-2 flex min-h-14 items-center gap-3 rounded-xl bg-panel px-3 text-base font-medium text-ink hover:opacity-90">
           <Icone nome="grafico" />
           <span className="flex-1">Ver como os valores mudaram</span>
@@ -181,15 +196,28 @@ export function ResultadosExame({ idosoId }: { idosoId: string }) {
                   {[e.data ? dataCurta(e.data) : "", e.laboratorio].filter(Boolean).join(" · ")}
                 </span>
               </span>
-              {s && (
-                <span className={cn("shrink-0 rounded-full px-3 py-1 text-sm font-medium", s.fora ? "bg-warn/15 text-warn" : "bg-success/15 text-success")}>
-                  {s.texto}
-                </span>
-              )}
+              {s && <span className={cn("shrink-0 rounded-full px-3 py-1 text-sm font-medium", COR_DO_SELO[s.tom])}>{s.texto}</span>}
             </button>
-            {esteAberto && (
+            {esteAberto && corrigindoLaudo === e.id && envio ? (
+              <div className="pb-4">
+                <EditorDoLaudo
+                  idosoId={idosoId}
+                  pedidoId={envio.pedido}
+                  inicial={{
+                    tipo: e.tipo ?? "",
+                    data: e.data ? e.data.slice(0, 10) : "",
+                    laboratorio: e.laboratorio ?? "",
+                    achados: e.achados,
+                    conclusao: e.conclusao ?? "",
+                  }}
+                  arquivo={null}
+                  onFim={() => setCorrigindoLaudo(null)}
+                  onCancelar={() => setCorrigindoLaudo(null)}
+                />
+              </div>
+            ) : esteAberto && (
               <div className="flex flex-col gap-3 pb-4">
-                <ListaDeValores valores={e.exame_resultado} />
+                {e.laudo ? <TextoDoLaudo laudo={e} /> : <ListaDeValores valores={e.exame_resultado} />}
                 <BarraDeAcoes>
                   {e.arquivo_url && (
                     <Acao
@@ -198,10 +226,15 @@ export function ResultadosExame({ idosoId }: { idosoId: string }) {
                       onClick={async () => setErro(await abrirArquivo(createClient(), "exames", e.arquivo_url as string))}
                     />
                   )}
-                  {admin && <AcaoLink icone="lapis" rotulo="Corrigir" href={`/revisar?exame=${e.id}`} />}
+                  {admin &&
+                    (e.laudo ? (
+                      envio && <Acao icone="lapis" rotulo="Corrigir" onClick={() => setCorrigindoLaudo(e.id)} />
+                    ) : (
+                      <AcaoLink icone="lapis" rotulo="Corrigir" href={`/revisar?exame=${e.id}`} />
+                    ))}
                   {/* Com o envio guardado, apaga-se o envio (leva os valores). Os antigos não têm envio. */}
                   {envio ? (
-                    <ApagarEnvio documentoId={envio} rotulo="Apagar" aparencia="barra" />
+                    <ApagarEnvio documentoId={envio.documento} rotulo="Apagar" aparencia="barra" />
                   ) : (
                     daFamilia && <ApagarSemEnvio exameId={e.id} />
                   )}

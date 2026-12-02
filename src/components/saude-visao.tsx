@@ -1,8 +1,9 @@
 "use client";
 
 // "Saúde" na Visão 360: um quadro por assunto, com o título dentro dele. Tudo vem direto dos
-// registros, sem texto da IA. Nos exames, o que está fora da faixa fica à vista e o histórico
-// por data abre com um toque (regra em lib/tendencia.ts).
+// registros; o único texto feito pela IA é o resumo de laudo, já conferido pela família. Nos
+// exames, o que está fora da faixa fica à vista e o histórico por data abre com um toque
+// (regra em lib/tendencia.ts).
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -13,6 +14,7 @@ import type { MedidaDeExame } from "@/lib/medidas";
 import { carregarFicha, type FichaDeSaude } from "@/lib/ficha-saude";
 import { foraDaFaixaAgora } from "@/lib/tendencia";
 import { dataBR } from "@/lib/data-br";
+import { COLUNAS_LAUDO, type LaudoGuardado } from "@/components/resumo-laudo";
 
 const DIAS_DE_SINTOMAS = 30;
 const DIAS_DE_CONSULTAS = 90;
@@ -90,8 +92,32 @@ function PorData({ medidas }: { medidas: MedidaDeExame[] }) {
   );
 }
 
+/** Laudos escritos já resumidos e conferidos (components/resumo-laudo), do mais novo ao mais antigo. */
+function useLaudos(idosoId: string) {
+  const [laudos, setLaudos] = useState<LaudoGuardado[] | null>(null);
+  useEffect(() => {
+    let cancelado = false;
+    (async () => {
+      const { data } = await createClient()
+        .from("exame")
+        .select(COLUNAS_LAUDO)
+        .eq("idoso_id", idosoId)
+        .eq("laudo", true)
+        .is("deleted_at", null)
+        .order("data", { ascending: false })
+        .limit(10);
+      if (!cancelado) setLaudos((data ?? []) as LaudoGuardado[]);
+    })();
+    return () => {
+      cancelado = true;
+    };
+  }, [idosoId]);
+  return laudos;
+}
+
 function Exames({ idosoId }: { idosoId: string }) {
   const lido = useMedidas(idosoId);
+  const laudos = useLaudos(idosoId) ?? [];
   const fora = lido && !lido.falhou ? foraDaFaixaAgora(lido.medidas) : [];
 
   return (
@@ -100,22 +126,37 @@ function Exames({ idosoId }: { idosoId: string }) {
         <p className="pt-2 text-sm text-subtle">Carregando...</p>
       ) : lido.falhou ? (
         <p className="pt-2 text-sm text-danger" role="alert">Não consegui carregar os exames. Confira a internet.</p>
-      ) : !lido.medidas.length ? (
+      ) : !lido.medidas.length && !laudos.length ? (
         <p className="pt-2 text-sm text-subtle">Nenhum resultado conferido ainda.</p>
       ) : (
         <>
-          {fora.length > 0 ? (
-            <ul>
-              {fora.map((m) => (
-                <Valor key={m.nome} m={m} data />
+          {lido.medidas.length > 0 &&
+            (fora.length > 0 ? (
+              <ul>
+                {fora.map((m) => (
+                  <Valor key={m.nome} m={m} data />
+                ))}
+              </ul>
+            ) : (
+              <p className="pt-2 text-sm text-subtle">Nenhum item fora da faixa agora.</p>
+            ))}
+          {laudos.length > 0 && (
+            <div className="border-t border-line pt-2">
+              <p className="text-sm font-medium text-subtle">Laudos</p>
+              {laudos.map((l) => (
+                <Item
+                  key={l.id}
+                  nome={l.tipo || "Laudo"}
+                  detalhe={[l.data ? dataBR(l.data) : null, l.conclusao ? `Conclusão: “${l.conclusao}”` : null].filter(Boolean).join(" · ")}
+                />
               ))}
-            </ul>
-          ) : (
-            <p className="pt-2 text-sm text-subtle">Nenhum item fora da faixa agora.</p>
+            </div>
           )}
-          <Recolhido variante="texto" rotulo="Ver todos os exames, por data">
-            <PorData medidas={lido.medidas} />
-          </Recolhido>
+          {lido.medidas.length > 0 && (
+            <Recolhido variante="texto" rotulo="Ver todos os exames, por data">
+              <PorData medidas={lido.medidas} />
+            </Recolhido>
+          )}
         </>
       )}
     </Quadro>

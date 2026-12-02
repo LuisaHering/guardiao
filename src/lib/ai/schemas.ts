@@ -81,6 +81,22 @@ export const ExameSchema = z.object({
 });
 export type ExameExtraido = z.infer<typeof ExameSchema>;
 
+/** Laudo escrito (ultrassom, raio-X): a conclusão é copiada; os achados, no máximo três frases. */
+export const LaudoSchema = z.object({
+  legivel: z.boolean(),
+  tipo: z.string().nullable().describe("Nome do exame como impresso, ex: Ultrassonografia do joelho direito."),
+  laboratorio: z.string().nullable().describe("Clínica ou laboratório, como impresso."),
+  data: z.string().nullable().describe("Data em que o exame foi feito, no formato AAAA-MM-DD."),
+  achados: z
+    .array(z.string())
+    .describe("Até 3 frases curtas com os achados principais, com as palavras do laudo."),
+  conclusao: z
+    .string()
+    .nullable()
+    .describe("A conclusão (ou impressão diagnóstica) copiada exatamente como está no laudo; null se não houver."),
+});
+export type LaudoExtraido = z.infer<typeof LaudoSchema>;
+
 export const InsightsSchema = z.object({
   suficiente: z
     .boolean()

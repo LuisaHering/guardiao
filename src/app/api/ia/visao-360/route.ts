@@ -10,6 +10,7 @@ import { carregarFicha } from "@/lib/ficha-saude";
 import { montarDivergencias, type Citavel, type TipoDeRegistro } from "@/lib/divergencias";
 import { FILTRO_RELATO } from "@/lib/diario";
 import { dataBR, diaBR } from "@/lib/data-br";
+import { linhaDoLaudo } from "@/lib/laudo";
 
 // A IA pode levar quase um minuto; sem isso a Vercel corta a funcao em 10 s.
 export const maxDuration = 60;
@@ -44,6 +45,7 @@ export async function POST(req: NextRequest) {
       { data: vinculos },
       { data: alertas },
       { data: pauta },
+      { data: laudos },
     ] = await Promise.all([
       supabase
         .from("idoso")
@@ -94,6 +96,15 @@ export async function POST(req: NextRequest) {
         .order("gerado_em", { ascending: false })
         .limit(20),
       supabase.from("item_pauta").select("id").eq("idoso_id", id).is("resolvido_em", null).is("deleted_at", null),
+      // laudos escritos já resumidos e conferidos pela família (lib/laudo)
+      supabase
+        .from("exame")
+        .select("tipo, data, laboratorio, achados, conclusao")
+        .eq("idoso_id", id)
+        .eq("laudo", true)
+        .is("deleted_at", null)
+        .order("data", { ascending: false })
+        .limit(10),
     ]);
 
     // sem a ficha, o panorama diria que não há alergia ou remédio: melhor não gerar
@@ -222,6 +233,10 @@ export async function POST(req: NextRequest) {
     for (const m of foraAgora) linhas.push(texto(m));
     if (!foraAgora.length) linhas.push("(nenhum item)");
 
+    linhas.push("", "## Laudos escritos (exames de imagem; resumo conferido pela familia, com a conclusao copiada do laudo)");
+    for (const l of laudos ?? []) linhas.push(linhaDoLaudo({ ...l, achados: l.achados ?? [] }, dia));
+    if (!(laudos ?? []).length) linhas.push("(nenhum)");
+
     linhas.push("", "## Alertas dos ultimos 30 dias");
     for (const a of alertas ?? []) {
       linhas.push(`${dia(a.gerado_em)} | ${a.severidade ?? "-"} | ${a.natureza ?? "-"} | ${a.tipo ?? "alerta"}`);
@@ -235,6 +250,7 @@ export async function POST(req: NextRequest) {
       registros_medicacao: registros.length,
       consultas: consultas?.length ?? 0,
       exames: exames.size,
+      laudos: laudos?.length ?? 0,
     };
     const total = Object.values(base).reduce((s, n) => s + n, 0);
     const abertasPauta = pauta?.length ?? 0;
@@ -259,6 +275,7 @@ Regras de honestidade:
 - Nao afirme ausencia ("nao possui", "nao tem"): diga "nao ha registro de ..." ou "nenhum registro de ...", porque falta de registro nao e falta do fato.
 - Se faltar informacao para algum tema, nao preencha com suposicoes e nao liste o que falta.
 - O valor de exame ja vem comparado com a faixa do proprio laudo: repita essa comparacao, sem reinterpretar.
+- Laudo escrito: cite a conclusao como esta, entre aspas, com a data do exame. Nao diga se e grave nem o que significa.
 - O "resumo" cita TODOS os itens da secao "Fora da faixa agora", cada um com a data do seu exame, mesmo que venha de um exame antigo. Um exame mais novo que nao mediu um item nao apaga o resultado anterior dele.`,
       instrucao: `Registros atuais:\n\n${linhas.join("\n")}\n\nMonte a visao 360.`,
       schema: Visao360Schema,

@@ -41,7 +41,8 @@ export type TarefaFeita = {
 };
 
 export type Consulta = { id: string; created_at: string; autor_id: string | null; medico: string | null; especialidade: string | null };
-export type ExameGuardado = { id: string; created_at: string; autor_id: string | null; tipo: string | null };
+/** `laudo`: o resumo de um laudo escrito, sem valores (lib/laudo). */
+export type ExameGuardado = { id: string; created_at: string; autor_id: string | null; tipo: string | null; laudo?: boolean };
 export type PedidoNovo = { id: string; created_at: string; criado_por: string | null; exames: string[] };
 
 export type Registros = {
@@ -247,7 +248,7 @@ export function montarNovidades(r: Registros, { nome, fotoNoTopo, humorNoTopo }:
       id: `exame-${x.id}`,
       quando: x.created_at,
       icone: "🧪",
-      titulo: `Valores de exame guardados${x.tipo ? `: ${x.tipo}` : ""}`,
+      titulo: `${x.laudo ? "Resumo de laudo guardado" : "Valores de exame guardados"}${x.tipo ? `: ${x.tipo}` : ""}`,
       detalhe: nome(x.autor_id),
     });
   }

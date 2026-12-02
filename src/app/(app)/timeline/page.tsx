@@ -98,7 +98,7 @@ export default function TimelinePage() {
           .limit(30),
         supabase
           .from("exame")
-          .select("id, data, tipo, laboratorio")
+          .select("id, data, tipo, laboratorio, laudo, conclusao")
           .eq("idoso_id", idosoId)
           .is("deleted_at", null)
           .order("data", { ascending: false })
@@ -147,7 +147,8 @@ export default function TimelinePage() {
         tipo: "exame",
         data: x.data as string,
         titulo: (x.tipo as string | null) || "Exame",
-        detalhe: (x.laboratorio as string | null) ?? null,
+        // laudo resumido: a conclusão (copiada do laudo) diz mais que o laboratório
+        detalhe: x.laudo && x.conclusao ? `Laudo: “${x.conclusao as string}”` : ((x.laboratorio as string | null) ?? null),
       });
     }
 

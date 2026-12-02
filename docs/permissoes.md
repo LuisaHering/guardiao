@@ -627,6 +627,30 @@ A conversão de unidade segue a mesma regra da tela da família (`resolver` em
 exames longos; por isso há sempre a opção de pedir a um familiar. Quando quem cuida confere, o
 aplicativo não junta nomes diferentes do mesmo item (isso continua com a família).
 
+### Resumo de um laudo escrito
+
+Depois de "Sim, é um laudo", a tela do exame oferece **"Resumir o laudo"** (só um toque, nunca
+sozinho, porque cada leitura gasta a cota da IA). A IA **copia a conclusão** do laudo e escreve os
+**achados principais em até três frases**, com as palavras do laudo, sem dizer se é grave nem o que
+significa. A família confere com o laudo aberto, corrige o que estiver diferente e guarda; nada é
+gravado sem isso.
+
+| Ação | Quem pode | Garantido no |
+|------|-----------|--------------|
+| Pedir a leitura à IA | família (administrador ou familiar) | **rota** (`/api/ia/laudo`) |
+| Guardar o resumo | família, só de um resultado marcado como laudo | **banco** (função `guardar_laudo`) |
+| Corrigir um resumo já guardado | só o administrador | **banco** (mesma função) |
+| Ler o resumo guardado | quem vê os exames (família e quem cuida) | **banco** (RLS de `exame`) |
+
+O resumo guardado é um **exame sem valores** (`exame.laudo`), com uma cópia do arquivo em Exames:
+por isso aparece onde os exames aparecem (Resultados, linha do tempo, novidades do painel, quadro
+"Saúde" e texto da Visão 360, pasta automática de exames) e fica **fora das tendências**, que só
+usam valores. Não gera alerta: os alertas continuam vindo só de regras sobre números. Apagar o
+envio leva o resumo junto. Testado em `20261202090000_resumo_do_laudo.sql`.
+
+**Limite:** a IA pode copiar errado ou deixar de fora um achado; por isso a conferência com o
+laudo aberto é obrigatória, e o texto mostra "resumo feito pela IA e conferido por" quem guardou.
+
 ### Revisão do administrador: corrigir
 
 Só o administrador corrige (a tela e as funções do banco conferem).

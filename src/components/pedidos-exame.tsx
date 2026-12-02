@@ -15,6 +15,7 @@ import { enviarPapel } from "@/lib/documentos";
 import { EnviarResultado, EscolherArquivoDoResultado } from "@/components/enviar-resultado";
 import { QuemConfere } from "@/components/conferir-valores";
 import { ValoresDoExame } from "@/components/resultados-exame";
+import { ResumoDoLaudo } from "@/components/resumo-laudo";
 import { PapelAMao, VerPapel } from "@/components/ver-papel";
 import { ApagarEnvio } from "@/components/apagar-envio";
 import { Acao, BarraDeAcoes } from "@/components/barra-de-acoes";
@@ -130,8 +131,8 @@ export function PedidosExame({
   }
 
   const abertos = pedidos.filter((p) => p.status !== "concluido");
-  // O que tem valores aparece em "Resultados conferidos": repetir aqui confundia.
-  const concluidos = pedidos.filter((p) => p.status === "concluido" && (p.laudo || !p.exame_arquivo));
+  // O que tem valores, ou um laudo já resumido, aparece em "Resultados": repetir aqui confundia.
+  const concluidos = pedidos.filter((p) => p.status === "concluido" && !p.exame_arquivo);
 
   const linha = (p: PedidoExame) => {
     const st = situacao(p);
@@ -516,6 +517,20 @@ function Detalhe({ idosoId, pedido, admin, onVoltar }: { idosoId: string; pedido
           ) : (
             <Button variant="primary" onClick={() => setVendoValores(true)} className={principal}>Ver os valores</Button>
           ))}
+
+        {pedido.status === "concluido" && pedido.laudo && (
+          <ResumoDoLaudo
+            idosoId={idosoId}
+            pedido={pedido}
+            admin={admin}
+            daFamilia={daFamilia}
+            verLaudo={
+              pedido.resultado_documento_id ? (
+                <ArquivoGuardado key={`laudo-${pedido.resultado_documento_id}`} documentoId={pedido.resultado_documento_id} rotulo="Abrir o laudo" />
+              ) : undefined
+            }
+          />
+        )}
       </div>
 
       {!marcando && antesDeFazer && (

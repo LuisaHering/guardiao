@@ -49,6 +49,22 @@ export async function exigirLeituraClinica(idosoId: string | null | undefined) {
   return acesso;
 }
 
+/** Para o que só a família faz (administrador ou familiar), como resumir um laudo. */
+export async function exigirFamilia(idosoId: string | null | undefined) {
+  const acesso = await exigirMembro(idosoId);
+  const { data: vinculo } = await acesso.supabase
+    .from("vinculo")
+    .select("papel")
+    .eq("idoso_id", acesso.idoso.id)
+    .eq("usuario_id", acesso.user.id)
+    .is("deleted_at", null)
+    .maybeSingle();
+  if (vinculo?.papel !== "familiar") {
+    throw new ErroIA("Isto é só para a família.", 403);
+  }
+  return acesso;
+}
+
 export function respostaErro(e: unknown) {
   if (e instanceof ErroIA) {
     return Response.json({ erro: e.message }, { status: e.status });
