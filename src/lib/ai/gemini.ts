@@ -87,7 +87,7 @@ export async function extrairGemini<S extends z.ZodType>(
       throw new ErroIA(`A IA não aceitou o material enviado: ${detalhe}`, 422);
     }
     if (status === 503) {
-      throw new ErroIA("A IA esta sobrecarregada agora. Tente de novo em instantes.", 503);
+      throw new ErroIA("A IA está sobrecarregada agora. Tente de novo em instantes.", 503);
     }
     throw new ErroIA("Não consegui falar com a IA agora. Tente de novo.");
   }
