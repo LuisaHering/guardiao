@@ -34,9 +34,9 @@ test("linha da Visão 360: conclusão entre aspas e achados juntos", () => {
   const dia = (iso) => iso.slice(0, 10);
   assert.equal(
     linhaDoLaudo(resumo({}), dia),
-    '2026-11-26 | Ultrassonografia do joelho direito | conclusao do laudo: "Pequeno derrame articular e cisto de Baker." | achados: Pequeno derrame articular.',
+    '2026-11-26 | Ultrassonografia do joelho direito | conclusão do laudo: "Pequeno derrame articular e cisto de Baker." | achados: Pequeno derrame articular.',
   );
-  assert.equal(linhaDoLaudo(resumo({ conclusao: null, achados: [] }), dia), "2026-11-26 | Ultrassonografia do joelho direito | sem conclusao escrita");
+  assert.equal(linhaDoLaudo(resumo({ conclusao: null, achados: [] }), dia), "2026-11-26 | Ultrassonografia do joelho direito | sem conclusão escrita");
 });
 
 test("novidades: laudo resumido não é chamado de valores", () => {

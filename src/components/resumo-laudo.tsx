@@ -278,9 +278,11 @@ export function ResumoDoLaudo({
     setLendo(false);
   }
 
+  // Guardado: "carregando" até o pedido voltar com o arquivo do resumo (senão a oferta piscava).
   const fim = () => {
     setLido(null);
     setCorrigindo(false);
+    setGuardado(undefined);
     setVersao((v) => v + 1);
   };
 

@@ -31,12 +31,15 @@ export function faltaNoResumo(r: ResumoDeLaudo): string | null {
   return null;
 }
 
-/** Uma linha por laudo, para a Visão 360 (a conclusão vai entre aspas: é do laudo). */
+/**
+ * Uma linha por laudo, para a Visão 360 (a conclusão vai entre aspas: é do laudo). Os rótulos
+ * têm acento porque a IA às vezes os repete no resumo que a família lê.
+ */
 export function linhaDoLaudo(r: ResumoDeLaudo, dia: (iso: string) => string): string {
   const partes = [
     r.data ? dia(r.data) : "sem data",
     r.tipo || "laudo",
-    r.conclusao ? `conclusao do laudo: "${r.conclusao}"` : "sem conclusao escrita",
+    r.conclusao ? `conclusão do laudo: "${r.conclusao}"` : "sem conclusão escrita",
   ];
   const achados = limparAchados(r.achados);
   if (achados.length) partes.push(`achados: ${achados.join("; ")}`);
