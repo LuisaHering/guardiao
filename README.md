@@ -1,7 +1,7 @@
 # 🛡️ Guardião
 
-![Semana](https://img.shields.io/badge/semana-16%20de%2018-1F7A73)
-![Horas](https://img.shields.io/badge/horas-254%20de%20250-1F7A73)
+![Semana](https://img.shields.io/badge/semana-18%20de%2018-1F7A73)
+![Horas](https://img.shields.io/badge/horas-279%20de%20250-1F7A73)
 ![Commits](https://img.shields.io/github/commit-activity/t/LuisaHering/guardiao?label=commits&color=1F7A73)
 [![Deploy](https://img.shields.io/badge/deploy-online-1D9E75)](https://guardiao-smoky.vercel.app)
 
@@ -22,7 +22,7 @@ O cuidado de idosos costuma ser fragmentado: as informações ficam espalhadas e
 
 **Cliente e beneficiário:** uma família real. Meu avô é o idoso (sujeito dos dados), a cuidadora dele registra o dia a dia, e eu sou a familiar responsável (administradora).
 
-## Status (Semana 16 de 18)
+## Status: concluído (Semana 18 de 18)
 
 | Fase | Foco | Status |
 |------|------|--------|
@@ -30,11 +30,13 @@ O cuidado de idosos costuma ser fragmentado: as informações ficam espalhadas e
 | P1 | Autenticação, papéis, perfil e núcleo do cuidado | ✅ Concluída |
 | P2 | IA, documentos e visão 360 | ✅ Concluída |
 | P3 | Dashboard, identidade e loop conversacional | ✅ Concluída |
-| P4 | Hardening, teste com usuário real e entrega | ⏳ A seguir |
+| P4 | Segurança, telas pensadas para cada papel, revisão e entrega | ✅ Concluída |
 
 A primeira semana foi de idealização do projeto (definição de tema, cliente e escopo). O planejamento completo, a divisão em cards e a timesheet ficam no Notion.
 
-### Já funciona
+Em números: 18 semanas (agosto a dezembro de 2026), 63 cards, 184 commits, 60 migrações do banco com as regras de acesso de cada papel e 132 testes automáticos. A IA lê exames, receitas, pedidos e laudos, resume consultas e conversa com a pessoa cuidada, e em todos esses pontos uma pessoa confere antes de gravar.
+
+### O que foi entregue
 
 - Login, cadastro e sessão (Supabase Auth)
 - Papéis e permissões: idoso, cuidador e familiar administrador, com controle de acesso por linha no banco (RLS)
@@ -81,9 +83,10 @@ A primeira semana foi de idealização do projeto (definição de tema, cliente 
 - Menu por papel (quem cuida não vê a leitura clínica da IA nem as diretivas) e navegação adaptada ao celular
 - Chat de cuidado com resposta em fluxo e autoria em cada fala, check-in diário conduzido pela IA e proposta de registros a partir da conversa (cada item mostra quem disse e a fala de origem; nada entra sem confirmação)
 
-### Próximo
+### Próximos passos (depois da entrega)
 
-Endurecimento de segurança, teste com usuário real, documentação final e entrega (P4).
+- Conversa por voz em tempo real na tela da pessoa cuidada, como uma ligação. O teto diário de falas, o aviso de urgência e as propostas de registro precisam ser refeitos para esse formato.
+- Antes de enviar documentos reais à IA: plano pago do Gemini ou troca para a Anthropic, que já está pronta e muda só por variável de ambiente. No plano gratuito o Google pode usar o conteúdo enviado, e a cota é de poucas leituras de documento por dia. Junto com a troca, rever o texto do consentimento LGPD.
 
 ## Wireframes
 
@@ -101,19 +104,24 @@ Versão dark, com anotações de cada tela:
 - Supabase (Postgres, autenticação, storage e RLS), já em uso
 - IA por provedor intercambiável (variável de ambiente): hoje a API do Google (Gemini); a da Anthropic está pronta em standby
 - Deploy contínuo na Vercel a cada push na `main`
+- Verificação automática no GitHub (Actions) a cada push: testes, lint e build
+- Avisos de hora em hora pelo próprio banco (pg_cron), sem depender de alguém abrir o aplicativo
 
 ## Como rodar localmente
 
-Requisitos: Node.js 20 ou superior.
+Requisitos: Node.js 20 ou superior (a verificação no GitHub usa o 24) e um projeto no Supabase.
 
 ```bash
 git clone https://github.com/LuisaHering/guardiao.git
 cd guardiao
 npm install
+cp .env.example .env.local   # preencha com as chaves do Supabase e do Gemini
+npx supabase link --project-ref <id-do-seu-projeto>
+npx supabase db push         # cria as tabelas, as regras de acesso (RLS) e as funções
 npm run dev
 ```
 
-Depois abra http://localhost:3000 no navegador.
+Depois abra http://localhost:3000 no navegador. Para conferir o código: `npm test`, `npm run lint` e `npm run build`.
 
 ## Documentação
 
